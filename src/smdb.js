@@ -70,3 +70,42 @@ export function readSmDb(buf) {
   for (const r of db.rows('Notes')) { const o = byId.get(r.CourseId); if (o) { const t = rtfText(r.Text); if (t) { o.notes.set(r.PageNum, t); o.stats.notes++; } } }
   return out;
 }
+
+// ---- plik do analizy algorytmu: porównanie dwóch kopii bazy (przed i po sesji)
+const MAX_ROWS = 30000;
+const cell = v => v instanceof Uint8Array ? (v.length <= 48 ? 'hex:' + [...v].map(b => b.toString(16).padStart(2, '0')).join('') : `blob:${v.length}`) : v;
+/**
+ * Zwraca mały obiekt z tym, co się zmieniło między bazami: dla każdej tabeli wiersze dodane, zmienione (przed i po) i usunięte.
+ * Małe tabele (np. Courses, Subtypes) w całości. Notatek (Notes) nie przepisujemy, tylko liczymy.
+ * Dodatkowo: strony, które w bazie „przed” były do powtórki, a nie zostały powtórzone (do ustalenia kolejności).
+ */
+export function diffDbs(bufA, bufB) {
+  const A = openSqlite(bufA), B = openSqlite(bufB), out = { app: 'Rytm', kind: 'analiza-sm', v: 1, made: new Date().toISOString(), tables: {} };
+  const names = [...new Set([...A.tables, ...B.tables])];
+  for (const name of names) {
+    const a = A.raw(name), b = B.raw(name), t = { sqlA: A.sql(name), sqlB: B.sql(name), colsA: a.cols, colsB: b.cols, countA: a.rows.length, countB: b.rows.length };
+    out.tables[name] = t;
+    if (name === 'Notes') continue;
+    const fix = r => r.map(cell);
+    if (a.rows.length + b.rows.length <= 4000 && name !== 'Items') { t.allA = a.rows.map(fix); t.allB = b.rows.map(fix); continue; }
+    const mapA = new Map(a.rows.map(r => [r[0], r])), seen = new Set(), added = [], changed = [];
+    for (const r of b.rows) {
+      const p = mapA.get(r[0]); seen.add(r[0]);
+      if (!p) added.push(fix(r));
+      else if (JSON.stringify(fix(p)) !== JSON.stringify(fix(r))) changed.push([fix(p), fix(r)]);
+    }
+    const removed = a.rows.filter(r => !seen.has(r[0])).map(fix);
+    t.added = added.slice(0, MAX_ROWS); t.changed = changed.slice(0, MAX_ROWS); t.removed = removed.slice(0, MAX_ROWS);
+    t.cut = added.length > MAX_ROWS || changed.length > MAX_ROWS || removed.length > MAX_ROWS;
+    if (name === 'Items') {
+      // strony do powtórki w dniu sesji, których nie ruszono (kolejność i limit dnia)
+      const ci = n => a.cols.indexOf(n), iS = ci('Status'), iN = ci('NextRepetition'), iT = ci('Type'), iD = ci('Disabled');
+      const lastCol = b.cols.indexOf('LastRepetition'); let day = 0;
+      for (const r of b.rows) day = Math.max(day, r[lastCol + 1] || 0);
+      const changedIds = new Set(changed.map(x => x[0][0]));
+      t.sessionDay = day;
+      t.dueUntouched = a.rows.filter(r => !changedIds.has(r[0]) && r[iT + 1] === 0 && !r[iD + 1] && (r[iS + 1] === 1 || r[iS + 1] === 2) && r[iN + 1] <= day).slice(0, MAX_ROWS).map(fix);
+    }
+  }
+  return out;
+}

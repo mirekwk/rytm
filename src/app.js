@@ -1,8 +1,8 @@
 // Rytm — nauka z kursów SuperMemo: plan dnia, powtórki, utrwalenia, terminarz, notatki.
-import { handleDir, fileListDir, findCourses, Course } from './course.js';
+import { handleDir, fileListDir, findCourses, Course, courseOutline } from './course.js';
 import { findHenry, HenryCourse, readHenryProgress } from './henry.js';
 import { renderItem } from './render.js';
-import { readSmDb, todayNum, dayDate } from './smdb.js';
+import { readSmDb, diffDbs, todayNum, dayDate } from './smdb.js';
 import { kvGet, kvSet, pref, permitted } from './store.js';
 import { Progress, FILE } from './progress.js';
 import { preview } from './sched.js';
@@ -831,6 +831,30 @@ async function importDb(pickFirst) {
   toast(S.dataHandle ? `Baza SuperMemo przekonwertowana (stan z ${when}). Postępy zapisane w folderze „${S.dataHandle.name}”.`
     : `Baza SuperMemo przekonwertowana (stan z ${when}). Wskaż folder na postępy, aby zapisać je w plikach.`, null, 6000);
 }
+// ---------- plik do analizy: porównanie dwóch kopii bazy SuperMemo (wszystko liczone lokalnie)
+async function analyzeDbs() {
+  const files = await new Promise(ok => { const i = h('input'); i.type = 'file'; i.accept = '.dat'; i.multiple = true; i.onchange = () => ok([...i.files]); i.oncancel = () => ok([]); i.click(); });
+  if (!files.length) return;
+  if (files.length !== 2) return toast('Zaznacz naraz dwa pliki: bazę sprzed sesji i bazę po sesji (z Ctrl).', null, 6000);
+  // „przed” rozpoznajemy po nazwie, a jeśli się nie da, po dacie zmiany pliku
+  const isBefore = f => /przed|before|stara|old/i.test(f.name), isAfter = f => /po\b|po[_ .-]|after|nowa|new/i.test(f.name);
+  let [a, b] = files;
+  if (isBefore(b) || isAfter(a) || (!isBefore(a) && !isAfter(b) && a.lastModified > b.lastModified)) [a, b] = [b, a];
+  toast('Porównuję bazy…', null, 60000);
+  try {
+    const out = diffDbs(await a.arrayBuffer(), await b.arrayBuffer());
+    out.files = { before: { name: a.name, size: a.size, modified: new Date(a.lastModified).toISOString() }, after: { name: b.name, size: b.size, modified: new Date(b.lastModified).toISOString() } };
+    out.prefs = { algoSM: algoOf(null), algoHenry: algoOf({ henry: true }) };
+    out.courses = [];
+    for (const c of S.courses) if (!c.henry) { try { const o = await courseOutline(c); if (o) out.courses.push(o); } catch (e) { console.warn(c.meta.title, e); } }
+    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+    const u = URL.createObjectURL(blob), link = h('a'); link.href = u; link.download = 'rytm-analiza.json'; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+    const it = out.tables.Items || {};
+    toast(`Zapisano rytm-analiza.json (${fmt(Math.round(blob.size / 1024))} KB, w folderze Pobrane). Zmienione strony: ${fmt(it.changed?.length || 0)}. „Przed”: ${a.name}, „po”: ${b.name}.`, null, 12000);
+  } catch (e) { console.error(e); toast(/SQLite/.test(e.message) ? 'Jeden z plików nie jest bazą SuperMemo.' : 'Nie udało się porównać baz: ' + e.message, null, 8000); }
+}
+$('#sAnalyze').onclick = () => { dlg.close(); analyzeDbs(); };
 function refreshAll() { if (S.root) { if (S.view && S.node) { renderPlan(); renderRep(); } else today(); } }
 
 // ---------- klawiatura

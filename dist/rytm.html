@@ -480,6 +480,11 @@ body.focus.plan-open .plan { max-height: calc(100dvh - 90px); box-shadow: 0 20px
       </div>
     </div>
     <div class="set">
+      <b>Plik do analizy algorytmu SuperMemo</b>
+      <p>Wybierz dwie kopie bazy: sprzed sesji i po sesji (np. Powtorki_przed.dat i Powtorki_po.dat). Rytm porówna je tutaj, w Chrome, i zapisze mały plik rytm-analiza.json ze zmianami i spisem rozdziałów kursów. Ten plik możesz przesłać do analizy. Bazy zostają na dysku.</p>
+      <div class="row"><button class="btn" type="button" id="sAnalyze">Porównaj dwie bazy i zapisz plik</button></div>
+    </div>
+    <div class="set">
       <b>Profesor Henry</b>
       <p>Wskaż folder programu (np. „Profesor Henry 6.0 Slownictwo” albo starszy „Angielski CD - Idioms_Phrasal Verbs”). Rytm odczyta słówka, zdania i nagrania, a postępy z najnowszego profilu przerobi na swoje. Możesz dodać oba programy.</p>
       <p class="val" id="sHenry"></p>
@@ -654,6 +659,16 @@ function openSqlite(buf) {
   }
   return {
     tables: schema.filter(s => s.type === 'table').map(s => s.name),
+    /** Definicja tabeli (CREATE TABLE …) albo null. */
+    sql(name) { return schema.find(s => s.type === 'table' && s.name === name)?.sql || null; },
+    /** Surowe wiersze: {cols, rows: [[rowid, ...wartości]]} (do porównywania baz). */
+    raw(name) {
+      const t = schema.find(s => s.type === 'table' && s.name === name);
+      if (!t) return { cols: [], rows: [] };
+      const cols = columns(t.sql), rows = [];
+      walk(t.root, (rowid, v) => rows.push([rowid, ...cols.map((c, i) => c.alias ? rowid : (i < v.length ? v[i] : null))]));
+      return { cols: cols.map(c => c.name), rows };
+    },
     /** Zwraca wszystkie wiersze tabeli jako obiekty {kolumna: wartość}. */
     rows(name) {
       const t = schema.find(s => s.type === 'table' && s.name === name);
@@ -869,7 +884,7 @@ function preview(rec, today, algo, retention) {
 return { retr, fromSm, grade, preview };
 })();
 // ---- course.js
-const { unent, handleDir, fileListDir, findCourses, Course } = (() => {
+const { unent, handleDir, fileListDir, findCourses, Course, courseOutline } = (() => {
 // Kursy SuperMemo UX: wyszukiwanie w folderze, warstwy (smpak -> smdif* -> override), spis treści.
 
 
@@ -1007,7 +1022,28 @@ class Course {
 }
 const stripBom = s => s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
 
-return { unent, handleDir, fileListDir, findCourses, Course };
+/** Zarys kursu do analizy: rozdziały ze wszystkimi atrybutami, liczba słów i stron w każdym oraz zestawienie atrybutów stron i słów. */
+async function courseOutline(c) {
+  const xml = await c.text('course.xml'); if (!xml) return null;
+  const head = xml.slice(0, xml.indexOf('<element')).replace(/<description[^]*?<\/description>/g, '').slice(0, 4000);
+  const groups = [], stack = [{ id: 0, g: true }], attrStats = { page: {}, word: {} };
+  const stat = (kind, a) => { for (const [k, v] of Object.entries(a)) { if (k === 'id' || k === 'name' || k === 'keywords') continue;
+    const s = attrStats[kind][k] ||= {}; if (Object.keys(s).length < 60 || s[v]) s[v] = (s[v] || 0) + 1; } };
+  const re = /<element\s([^>]*?)(\/?)>|<\/element>/g; let m;
+  while ((m = re.exec(xml))) {
+    if (!m[1] && !m[2]) { if (stack.length > 1) stack.pop(); continue; }
+    const a = {}; for (const x of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[x[1]] = unent(x[2]);
+    const grp = stack.findLast(x => x.g), kind = a.type === 'exercise' ? 'page' : a.subtype === '1000' ? 'word' : null;
+    let node;
+    if (kind) { grp[kind + 's'] = (grp[kind + 's'] || 0) + 1; stat(kind, a); if (!grp.first) grp.first = +a.id; grp.last = +a.id; node = { id: +a.id }; }
+    else { node = { ...a, id: +a.id, parent: grp.id, g: true }; groups.push(node); }
+    if (!m[2]) stack.push(node);
+  }
+  for (const g of groups) delete g.g;
+  return { guid: c.guid, title: c.meta.title, head, groups: groups.slice(0, 5000), groupCount: groups.length, attrs: attrStats };
+}
+
+return { unent, handleDir, fileListDir, findCourses, Course, courseOutline };
 })();
 // ---- henry.js
 const { findHenry, HenryCourse, readHenryProgress } = (() => {
@@ -1402,7 +1438,7 @@ function renderItem(xml, ctx) {
 return { renderItem };
 })();
 // ---- smdb.js
-const { todayNum, dayDate, rtfText, readSmDb } = (() => {
+const { todayNum, dayDate, rtfText, readSmDb, diffDbs } = (() => {
 // Odczyt bazy SuperMemo UX (Repetitions.dat): postępy i notatki wg kursu (guid).
 
 
@@ -1476,7 +1512,46 @@ function readSmDb(buf) {
   return out;
 }
 
-return { todayNum, dayDate, rtfText, readSmDb };
+// ---- plik do analizy algorytmu: porównanie dwóch kopii bazy (przed i po sesji)
+const MAX_ROWS = 30000;
+const cell = v => v instanceof Uint8Array ? (v.length <= 48 ? 'hex:' + [...v].map(b => b.toString(16).padStart(2, '0')).join('') : `blob:${v.length}`) : v;
+/**
+ * Zwraca mały obiekt z tym, co się zmieniło między bazami: dla każdej tabeli wiersze dodane, zmienione (przed i po) i usunięte.
+ * Małe tabele (np. Courses, Subtypes) w całości. Notatek (Notes) nie przepisujemy, tylko liczymy.
+ * Dodatkowo: strony, które w bazie „przed” były do powtórki, a nie zostały powtórzone (do ustalenia kolejności).
+ */
+function diffDbs(bufA, bufB) {
+  const A = openSqlite(bufA), B = openSqlite(bufB), out = { app: 'Rytm', kind: 'analiza-sm', v: 1, made: new Date().toISOString(), tables: {} };
+  const names = [...new Set([...A.tables, ...B.tables])];
+  for (const name of names) {
+    const a = A.raw(name), b = B.raw(name), t = { sqlA: A.sql(name), sqlB: B.sql(name), colsA: a.cols, colsB: b.cols, countA: a.rows.length, countB: b.rows.length };
+    out.tables[name] = t;
+    if (name === 'Notes') continue;
+    const fix = r => r.map(cell);
+    if (a.rows.length + b.rows.length <= 4000 && name !== 'Items') { t.allA = a.rows.map(fix); t.allB = b.rows.map(fix); continue; }
+    const mapA = new Map(a.rows.map(r => [r[0], r])), seen = new Set(), added = [], changed = [];
+    for (const r of b.rows) {
+      const p = mapA.get(r[0]); seen.add(r[0]);
+      if (!p) added.push(fix(r));
+      else if (JSON.stringify(fix(p)) !== JSON.stringify(fix(r))) changed.push([fix(p), fix(r)]);
+    }
+    const removed = a.rows.filter(r => !seen.has(r[0])).map(fix);
+    t.added = added.slice(0, MAX_ROWS); t.changed = changed.slice(0, MAX_ROWS); t.removed = removed.slice(0, MAX_ROWS);
+    t.cut = added.length > MAX_ROWS || changed.length > MAX_ROWS || removed.length > MAX_ROWS;
+    if (name === 'Items') {
+      // strony do powtórki w dniu sesji, których nie ruszono (kolejność i limit dnia)
+      const ci = n => a.cols.indexOf(n), iS = ci('Status'), iN = ci('NextRepetition'), iT = ci('Type'), iD = ci('Disabled');
+      const lastCol = b.cols.indexOf('LastRepetition'); let day = 0;
+      for (const r of b.rows) day = Math.max(day, r[lastCol + 1] || 0);
+      const changedIds = new Set(changed.map(x => x[0][0]));
+      t.sessionDay = day;
+      t.dueUntouched = a.rows.filter(r => !changedIds.has(r[0]) && r[iT + 1] === 0 && !r[iD + 1] && (r[iS + 1] === 1 || r[iS + 1] === 2) && r[iN + 1] <= day).slice(0, MAX_ROWS).map(fix);
+    }
+  }
+  return out;
+}
+
+return { todayNum, dayDate, rtfText, readSmDb, diffDbs };
 })();
 // ---- store.js
 const { kvGet, kvSet, kvDel, pref, permitted } = (() => {
@@ -2507,6 +2582,30 @@ async function importDb(pickFirst) {
   toast(S.dataHandle ? `Baza SuperMemo przekonwertowana (stan z ${when}). Postępy zapisane w folderze „${S.dataHandle.name}”.`
     : `Baza SuperMemo przekonwertowana (stan z ${when}). Wskaż folder na postępy, aby zapisać je w plikach.`, null, 6000);
 }
+// ---------- plik do analizy: porównanie dwóch kopii bazy SuperMemo (wszystko liczone lokalnie)
+async function analyzeDbs() {
+  const files = await new Promise(ok => { const i = h('input'); i.type = 'file'; i.accept = '.dat'; i.multiple = true; i.onchange = () => ok([...i.files]); i.oncancel = () => ok([]); i.click(); });
+  if (!files.length) return;
+  if (files.length !== 2) return toast('Zaznacz naraz dwa pliki: bazę sprzed sesji i bazę po sesji (z Ctrl).', null, 6000);
+  // „przed” rozpoznajemy po nazwie, a jeśli się nie da, po dacie zmiany pliku
+  const isBefore = f => /przed|before|stara|old/i.test(f.name), isAfter = f => /po\b|po[_ .-]|after|nowa|new/i.test(f.name);
+  let [a, b] = files;
+  if (isBefore(b) || isAfter(a) || (!isBefore(a) && !isAfter(b) && a.lastModified > b.lastModified)) [a, b] = [b, a];
+  toast('Porównuję bazy…', null, 60000);
+  try {
+    const out = diffDbs(await a.arrayBuffer(), await b.arrayBuffer());
+    out.files = { before: { name: a.name, size: a.size, modified: new Date(a.lastModified).toISOString() }, after: { name: b.name, size: b.size, modified: new Date(b.lastModified).toISOString() } };
+    out.prefs = { algoSM: algoOf(null), algoHenry: algoOf({ henry: true }) };
+    out.courses = [];
+    for (const c of S.courses) if (!c.henry) { try { const o = await courseOutline(c); if (o) out.courses.push(o); } catch (e) { console.warn(c.meta.title, e); } }
+    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+    const u = URL.createObjectURL(blob), link = h('a'); link.href = u; link.download = 'rytm-analiza.json'; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+    const it = out.tables.Items || {};
+    toast(`Zapisano rytm-analiza.json (${fmt(Math.round(blob.size / 1024))} KB, w folderze Pobrane). Zmienione strony: ${fmt(it.changed?.length || 0)}. „Przed”: ${a.name}, „po”: ${b.name}.`, null, 12000);
+  } catch (e) { console.error(e); toast(/SQLite/.test(e.message) ? 'Jeden z plików nie jest bazą SuperMemo.' : 'Nie udało się porównać baz: ' + e.message, null, 8000); }
+}
+$('#sAnalyze').onclick = () => { dlg.close(); analyzeDbs(); };
 function refreshAll() { if (S.root) { if (S.view && S.node) { renderPlan(); renderRep(); } else today(); } }
 
 // ---------- klawiatura
