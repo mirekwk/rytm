@@ -198,6 +198,9 @@ main { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .lgroup .link { font: 12px var(--sans); }
 .crumbs .kind.list::before { background: var(--typo); }
 
+.plan-t .name select.subset { display: block; margin-top: 4px; height: 28px; max-width: 100%; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--muted); font: 13px var(--sans); padding: 0 6px; cursor: pointer; }
+.plan-t .name select.subset:hover { color: var(--ink); border-color: var(--faint); }
+
 /* terminarz */
 .calhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .calhead h1 { margin: 0; }
@@ -981,12 +984,14 @@ class Course {
     else for (let i = this.layers.length - 1; i >= 0 && !stream; i--) { const e = this.layers[i].get(name); if (e) stream = entryStream(e); }
     if (!stream) return null;
     const rd = stream.pipeThrough(new TextDecoderStream()).getReader(); let s = '';
-    while (s.length < 200000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
+    while (s.length < 400000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
     rd.cancel().catch(() => {});
     const tag = t => { const m = s.match(new RegExp(`<${t}(?: [^>]*)?>([^<]*)</${t}>`)); return m ? unent(m[1]).trim() : ''; };
     const desc = s.match(/<description lang="pl">([^<]*)</);
     return { guid: tag('guid'), title: tag('title'), type: tag('type'), perDay: +tag('default-items-per-day') || 0,
-      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '' };
+      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '', sorting: tag('sorting'),
+      // zestawy słów zdefiniowane w kursie (np. CAE, CPE, IELTS) — w SuperMemo to „filtr” kursu
+      subsets: [...s.matchAll(/<define-subset id="(\d+)" name="([^"]*)"/g)].map(m => ({ id: +m[1], name: unent(m[2]) })) };
   }
 
   /** Pełny spis treści (parser strumieniowy elementów, szybki także dla 10 MB). */
@@ -1000,6 +1005,7 @@ class Course {
       const a = {}; for (const x of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[x[1]] = x[2];
       const n = { id: +a.id, type: a.type, sub: +a.subtype || 0, name: unent(a.name || ''), kw: a.keywords ? unent(a.keywords) : '',
         pos: a.partOfSpeech || '', dis: a.disabled === 'true', parent: stack.at(-1), kids: [] };
+      if (a.subsets) n.subs = a.subsets.split(',').map(Number);
       stack.at(-1).kids.push(n); byId.set(n.id, n);
       if (!m[2]) stack.push(n);
     }
@@ -1487,7 +1493,9 @@ function readSmDb(buf) {
   const db = openSqlite(buf), today = todayNum(), out = new Map(), byId = new Map();
   for (const c of db.rows('Courses')) {
     const o = { id: c.Id, guid: String(c.Guid).toLowerCase(), title: c.Title, perDay: c.ItemsPerDay, path: c.Path, pages: new Map(), notes: new Map(),
-      subtypes: null, total: 0, hist: {}, stats: { learning: 0, due: 0, known: 0, notes: 0 } };
+      subtypes: null, total: 0, hist: {}, stats: { learning: 0, due: 0, known: 0, notes: 0 },
+      // filtr kursu w SuperMemo: FilterId = numer zestawu (np. 11 CAE), FilterMode 1 = tylko ten zestaw; MenuOrder = kolejność kursów w menu
+      filter: { mode: c.FilterMode || 0, id: c.FilterId || 0, sorting: c.FilterSorting || 0 }, menu: c.MenuOrder ?? null };
     out.set(o.guid, o); byId.set(o.id, o);
   }
   for (const r of db.rows('Subtypes')) { const o = byId.get(r.CourseId); if (!o) continue; (o.subtypes ||= new Set()); if (r.Enabled) o.subtypes.add(r.Id); }
@@ -1527,7 +1535,7 @@ function diffDbs(bufA, bufB) {
     const a = A.raw(name), b = B.raw(name), t = { sqlA: A.sql(name), sqlB: B.sql(name), colsA: a.cols, colsB: b.cols, countA: a.rows.length, countB: b.rows.length };
     out.tables[name] = t;
     if (name === 'Notes') continue;
-    const fix = r => r.map(cell);
+    const fix = name === 'Courses' ? r => r.map(v => v instanceof Uint8Array ? 'b64:' + btoa(String.fromCharCode(...v)) : v) : r => r.map(cell);
     if (a.rows.length + b.rows.length <= 4000 && name !== 'Items') { t.allA = a.rows.map(fix); t.allB = b.rows.map(fix); continue; }
     const mapA = new Map(a.rows.map(r => [r[0], r])), seen = new Set(), added = [], changed = [];
     for (const r of b.rows) {
@@ -1590,7 +1598,7 @@ const FIELDS = ['s', 'due', 'last', 'i', 'S', 'D', 'ef', 'n', 'r', 'l', 'g', 'di
 class CourseProgress {
   constructor(guid, title) {
     Object.assign(this, { guid, title, perDay: 10, subtypes: null, total: 0, pages: new Map(), notes: new Map(),
-      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0 });
+      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0, subset: 0, menu: null });
   }
   roll(today) { if (this.day !== today) { this.day = today; this.newToday = 0; this.drill = []; } }
   enabledSub(sub) { return !this.subtypes || !sub || this.subtypes.has(sub); }
@@ -1606,13 +1614,15 @@ class CourseProgress {
   removeFromList(ids) { const s = new Set(ids); this.list = this.list.filter(x => !s.has(x)); }
   newLeft() { return Math.max(0, this.perDay - this.newToday); }
   done() { let n = 0; for (const r of this.pages.values()) if (r.s && !r.dis && this.enabledSub(r.sub)) n++; return n; }
+  /** Wybrany zestaw słów (np. tylko CAE): strona należy do zestawu, jeśli ona albo jej słowo ma go w atrybucie subsets. */
+  inSubset(n) { if (!this.subset) return true; const s = n.subs || n.parent?.subs; return !!s && s.includes(this.subset); }
   /** Nowe strony na dziś wg kolejności kursu (potrzebny spis treści). */
   newPages(tree, has, limit = this.newLeft()) {
     const out = [];
     if (limit <= 0) return out;
     for (const n of tree.order) {
       const r = this.pages.get(n.id);
-      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !has(n.id)) continue;
+      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !this.inSubset(n) || !has(n.id)) continue;
       out.push(n.id); if (out.length >= limit) break;
     }
     return out;
@@ -1643,6 +1653,7 @@ class CourseProgress {
   /** Zastępuje stan danymi z SuperMemo (kurs z readSmDb). Notatki dopisane w Rytmie zostają. */
   importSm(sm, today) {
     this.title ||= sm.title; this.perDay = sm.perDay || this.perDay; this.subtypes = sm.subtypes; this.total = sm.total;
+    this.subset = sm.filter?.mode === 1 ? sm.filter.id : 0; this.smFilter = sm.filter || null; this.menu = sm.menu ?? null;
     this.pages = new Map();
     for (const [id, p] of sm.pages) {
       const sub = p.sub || 0;
@@ -1672,14 +1683,14 @@ class CourseProgress {
   toJSON() {
     return { v: 1, app: 'Rytm', guid: this.guid, title: this.title, perDay: this.perDay, subtypes: this.subtypes ? [...this.subtypes] : null,
       total: this.total, day: this.day, newToday: this.newToday, drill: this.drill, list: this.list, hist: this.hist, importedAt: this.importedAt,
-      rytmReviews: this.rytmReviews, saved: this.saved, fields: FIELDS,
+      rytmReviews: this.rytmReviews, saved: this.saved, subset: this.subset || 0, smFilter: this.smFilter || null, menu: this.menu ?? null, fields: FIELDS,
       pages: [...this.pages].map(([id, r]) => [id, ...FIELDS.map(f => f === 'S' || f === 'D' || f === 'ef' ? r2(r[f]) : r[f] ?? null)]),
       notes: [...this.notes].map(([id, n]) => [id, n.t, n.own ? 1 : 0]) };
   }
   static fromJSON(o) {
     const c = new CourseProgress(o.guid, o.title);
     Object.assign(c, { perDay: o.perDay, subtypes: o.subtypes ? new Set(o.subtypes) : null, total: o.total, day: o.day, newToday: o.newToday,
-      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0 });
+      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0, subset: o.subset || 0, smFilter: o.smFilter || null, menu: o.menu ?? null });
     const f = o.fields || FIELDS;
     for (const row of o.pages) { const r = {}; f.forEach((k, i) => { const v = row[i + 1]; if (v != null) r[k] = v; }); c.pages.set(row[0], r); }
     for (const [id, t, own] of o.notes || []) c.notes.set(id, own ? { t, own: true } : { t });
@@ -1884,7 +1895,7 @@ async function openRoot(dir) {
     }
   } catch (e) { p.textContent = 'Nie udało się przejrzeć folderu: ' + e.message; return; }
   await loadHenry();
-  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
+  sortCourses();
   if (!S.courses.length) {
     const w2 = welcomeShell('Nie widzę tu kursów');
     w2.append(h('p', '', `W folderze „${dir.name}” nie ma kursów SuperMemo. Wybierz folder, w którym są podfoldery z plikami course.smpak.`), row(btn('Wybierz inny folder', pickRoot, 'main')));
@@ -1893,6 +1904,11 @@ async function openRoot(dir) {
   chrome(true); today();
 }
 const cpOf = c => S.prog.get(c.guid, c.meta.title);
+/** Kolejność kursów jak w menu SuperMemo (MenuOrder z bazy), potem pozostałe alfabetycznie. */
+function sortCourses() {
+  const m = c => cpOf(c).menu ?? 1e6;
+  S.courses.sort((a, b) => m(a) - m(b) || a.meta.title.localeCompare(b.meta.title, 'pl'));
+}
 async function treeOf(c) { if (!c.tr) c.tr = await c.tree(); return c.tr; }
 const itemName = id => `item${String(id).padStart(5, '0')}.xml`;
 const hasItem = c => id => c.has(itemName(id));
@@ -1935,6 +1951,18 @@ function renderPlan() {
   }
 }
 
+/** Wybór zakresu nowych słów (jak filtr w SuperMemo): wszystkie albo tylko jeden zestaw, np. CAE. */
+function subsetPick(c, cp) {
+  const s = h('select', 'subset'); s.setAttribute('aria-label', 'Nowe słowa w kursie ' + c.meta.title);
+  s.append(new Option('Wszystkie słowa', '0'));
+  for (const x of c.meta.subsets) s.append(new Option('Tylko ' + x.name, String(x.id)));
+  s.value = String(cp.subset || 0);
+  s.title = 'Z jakiego zakresu brać nowe słowa. Powtórki obejmują wszystko, czego już się uczysz.';
+  s.onchange = async () => { cp.subset = +s.value; S.prog.save(cp); await treeOf(c); today();
+    toast(cp.subset ? `${c.meta.title}: nowe słowa tylko z zestawu ${c.meta.subsets.find(x => x.id === cp.subset).name}, w kolejności kursu.` : `${c.meta.title}: nowe słowa z całego kursu.`); };
+  return s;
+}
+
 // ---------- Na dzisiaj masz zaplanowane
 function today() {
   chrome(true); S.task = null;
@@ -1958,6 +1986,7 @@ function today() {
     const k = counts(c), cp = cpOf(c), tr = h('tr');
     sum.due += k.due; sum.nw += k.nw; sum.drill += k.drill; sum.list += k.list;
     const name = h('td', 'name'); const nb = h('button', 'link0', c.meta.title); nb.type = 'button'; nb.onclick = () => learn(c); name.append(nb);
+    if (c.meta.subsets?.length) name.append(subsetPick(c, cp));
     const cell = (v, cls = '') => h('td', 'num ' + cls + (v ? '' : ' zero'), fmt(v));
     const pc = h('td', 'num pct'); const bar = h('span', 'pbar'); const fill = h('i'); fill.style.width = k.pct + '%'; bar.append(fill); pc.append(h('span', '', pctTxt(k.pct)), bar);
     const lim = h('td', 'num lim'); const st = h('span', 'step');
@@ -2094,7 +2123,7 @@ function browse(n) {
   if (cp.list.includes(n.id)) kind = 'list';
   else if (cp.drill.includes(n.id)) kind = 'drill';
   else if (r?.s === 1 && r.due <= t && !r.dis) kind = 'due';
-  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0)) kind = 'new';
+  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) && cp.inSubset(n)) kind = 'new';
   S.task = { kind, guid: S.cur.guid }; showPage(n);
 }
 
@@ -2522,7 +2551,7 @@ async function pickHenry() {
   S.henry.push(entry);
   if (handle) { const list = (S.henryHandles || []).filter(x => x.name !== handle.name); list.push(handle); S.henryHandles = list; await kvSet('henryDirs', list); }
   addHenryCourses(entry);
-  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
+  sortCourses();
   await convertHenry(entry);
 }
 /** Przerabia postępy Henry'ego (najnowszy profil) na postępy Rytmu. */

@@ -9,7 +9,7 @@ const FIELDS = ['s', 'due', 'last', 'i', 'S', 'D', 'ef', 'n', 'r', 'l', 'g', 'di
 export class CourseProgress {
   constructor(guid, title) {
     Object.assign(this, { guid, title, perDay: 10, subtypes: null, total: 0, pages: new Map(), notes: new Map(),
-      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0 });
+      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0, subset: 0, menu: null });
   }
   roll(today) { if (this.day !== today) { this.day = today; this.newToday = 0; this.drill = []; } }
   enabledSub(sub) { return !this.subtypes || !sub || this.subtypes.has(sub); }
@@ -25,13 +25,15 @@ export class CourseProgress {
   removeFromList(ids) { const s = new Set(ids); this.list = this.list.filter(x => !s.has(x)); }
   newLeft() { return Math.max(0, this.perDay - this.newToday); }
   done() { let n = 0; for (const r of this.pages.values()) if (r.s && !r.dis && this.enabledSub(r.sub)) n++; return n; }
+  /** Wybrany zestaw słów (np. tylko CAE): strona należy do zestawu, jeśli ona albo jej słowo ma go w atrybucie subsets. */
+  inSubset(n) { if (!this.subset) return true; const s = n.subs || n.parent?.subs; return !!s && s.includes(this.subset); }
   /** Nowe strony na dziś wg kolejności kursu (potrzebny spis treści). */
   newPages(tree, has, limit = this.newLeft()) {
     const out = [];
     if (limit <= 0) return out;
     for (const n of tree.order) {
       const r = this.pages.get(n.id);
-      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !has(n.id)) continue;
+      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !this.inSubset(n) || !has(n.id)) continue;
       out.push(n.id); if (out.length >= limit) break;
     }
     return out;
@@ -62,6 +64,7 @@ export class CourseProgress {
   /** Zastępuje stan danymi z SuperMemo (kurs z readSmDb). Notatki dopisane w Rytmie zostają. */
   importSm(sm, today) {
     this.title ||= sm.title; this.perDay = sm.perDay || this.perDay; this.subtypes = sm.subtypes; this.total = sm.total;
+    this.subset = sm.filter?.mode === 1 ? sm.filter.id : 0; this.smFilter = sm.filter || null; this.menu = sm.menu ?? null;
     this.pages = new Map();
     for (const [id, p] of sm.pages) {
       const sub = p.sub || 0;
@@ -91,14 +94,14 @@ export class CourseProgress {
   toJSON() {
     return { v: 1, app: 'Rytm', guid: this.guid, title: this.title, perDay: this.perDay, subtypes: this.subtypes ? [...this.subtypes] : null,
       total: this.total, day: this.day, newToday: this.newToday, drill: this.drill, list: this.list, hist: this.hist, importedAt: this.importedAt,
-      rytmReviews: this.rytmReviews, saved: this.saved, fields: FIELDS,
+      rytmReviews: this.rytmReviews, saved: this.saved, subset: this.subset || 0, smFilter: this.smFilter || null, menu: this.menu ?? null, fields: FIELDS,
       pages: [...this.pages].map(([id, r]) => [id, ...FIELDS.map(f => f === 'S' || f === 'D' || f === 'ef' ? r2(r[f]) : r[f] ?? null)]),
       notes: [...this.notes].map(([id, n]) => [id, n.t, n.own ? 1 : 0]) };
   }
   static fromJSON(o) {
     const c = new CourseProgress(o.guid, o.title);
     Object.assign(c, { perDay: o.perDay, subtypes: o.subtypes ? new Set(o.subtypes) : null, total: o.total, day: o.day, newToday: o.newToday,
-      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0 });
+      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0, subset: o.subset || 0, smFilter: o.smFilter || null, menu: o.menu ?? null });
     const f = o.fields || FIELDS;
     for (const row of o.pages) { const r = {}; f.forEach((k, i) => { const v = row[i + 1]; if (v != null) r[k] = v; }); c.pages.set(row[0], r); }
     for (const [id, t, own] of o.notes || []) c.notes.set(id, own ? { t, own: true } : { t });

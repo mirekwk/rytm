@@ -133,7 +133,7 @@ async function openRoot(dir) {
     }
   } catch (e) { p.textContent = 'Nie udało się przejrzeć folderu: ' + e.message; return; }
   await loadHenry();
-  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
+  sortCourses();
   if (!S.courses.length) {
     const w2 = welcomeShell('Nie widzę tu kursów');
     w2.append(h('p', '', `W folderze „${dir.name}” nie ma kursów SuperMemo. Wybierz folder, w którym są podfoldery z plikami course.smpak.`), row(btn('Wybierz inny folder', pickRoot, 'main')));
@@ -142,6 +142,11 @@ async function openRoot(dir) {
   chrome(true); today();
 }
 const cpOf = c => S.prog.get(c.guid, c.meta.title);
+/** Kolejność kursów jak w menu SuperMemo (MenuOrder z bazy), potem pozostałe alfabetycznie. */
+function sortCourses() {
+  const m = c => cpOf(c).menu ?? 1e6;
+  S.courses.sort((a, b) => m(a) - m(b) || a.meta.title.localeCompare(b.meta.title, 'pl'));
+}
 async function treeOf(c) { if (!c.tr) c.tr = await c.tree(); return c.tr; }
 const itemName = id => `item${String(id).padStart(5, '0')}.xml`;
 const hasItem = c => id => c.has(itemName(id));
@@ -184,6 +189,18 @@ function renderPlan() {
   }
 }
 
+/** Wybór zakresu nowych słów (jak filtr w SuperMemo): wszystkie albo tylko jeden zestaw, np. CAE. */
+function subsetPick(c, cp) {
+  const s = h('select', 'subset'); s.setAttribute('aria-label', 'Nowe słowa w kursie ' + c.meta.title);
+  s.append(new Option('Wszystkie słowa', '0'));
+  for (const x of c.meta.subsets) s.append(new Option('Tylko ' + x.name, String(x.id)));
+  s.value = String(cp.subset || 0);
+  s.title = 'Z jakiego zakresu brać nowe słowa. Powtórki obejmują wszystko, czego już się uczysz.';
+  s.onchange = async () => { cp.subset = +s.value; S.prog.save(cp); await treeOf(c); today();
+    toast(cp.subset ? `${c.meta.title}: nowe słowa tylko z zestawu ${c.meta.subsets.find(x => x.id === cp.subset).name}, w kolejności kursu.` : `${c.meta.title}: nowe słowa z całego kursu.`); };
+  return s;
+}
+
 // ---------- Na dzisiaj masz zaplanowane
 function today() {
   chrome(true); S.task = null;
@@ -207,6 +224,7 @@ function today() {
     const k = counts(c), cp = cpOf(c), tr = h('tr');
     sum.due += k.due; sum.nw += k.nw; sum.drill += k.drill; sum.list += k.list;
     const name = h('td', 'name'); const nb = h('button', 'link0', c.meta.title); nb.type = 'button'; nb.onclick = () => learn(c); name.append(nb);
+    if (c.meta.subsets?.length) name.append(subsetPick(c, cp));
     const cell = (v, cls = '') => h('td', 'num ' + cls + (v ? '' : ' zero'), fmt(v));
     const pc = h('td', 'num pct'); const bar = h('span', 'pbar'); const fill = h('i'); fill.style.width = k.pct + '%'; bar.append(fill); pc.append(h('span', '', pctTxt(k.pct)), bar);
     const lim = h('td', 'num lim'); const st = h('span', 'step');
@@ -343,7 +361,7 @@ function browse(n) {
   if (cp.list.includes(n.id)) kind = 'list';
   else if (cp.drill.includes(n.id)) kind = 'drill';
   else if (r?.s === 1 && r.due <= t && !r.dis) kind = 'due';
-  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0)) kind = 'new';
+  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) && cp.inSubset(n)) kind = 'new';
   S.task = { kind, guid: S.cur.guid }; showPage(n);
 }
 
@@ -771,7 +789,7 @@ async function pickHenry() {
   S.henry.push(entry);
   if (handle) { const list = (S.henryHandles || []).filter(x => x.name !== handle.name); list.push(handle); S.henryHandles = list; await kvSet('henryDirs', list); }
   addHenryCourses(entry);
-  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
+  sortCourses();
   await convertHenry(entry);
 }
 /** Przerabia postępy Henry'ego (najnowszy profil) na postępy Rytmu. */

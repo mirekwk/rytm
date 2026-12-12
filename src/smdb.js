@@ -46,7 +46,9 @@ export function readSmDb(buf) {
   const db = openSqlite(buf), today = todayNum(), out = new Map(), byId = new Map();
   for (const c of db.rows('Courses')) {
     const o = { id: c.Id, guid: String(c.Guid).toLowerCase(), title: c.Title, perDay: c.ItemsPerDay, path: c.Path, pages: new Map(), notes: new Map(),
-      subtypes: null, total: 0, hist: {}, stats: { learning: 0, due: 0, known: 0, notes: 0 } };
+      subtypes: null, total: 0, hist: {}, stats: { learning: 0, due: 0, known: 0, notes: 0 },
+      // filtr kursu w SuperMemo: FilterId = numer zestawu (np. 11 CAE), FilterMode 1 = tylko ten zestaw; MenuOrder = kolejność kursów w menu
+      filter: { mode: c.FilterMode || 0, id: c.FilterId || 0, sorting: c.FilterSorting || 0 }, menu: c.MenuOrder ?? null };
     out.set(o.guid, o); byId.set(o.id, o);
   }
   for (const r of db.rows('Subtypes')) { const o = byId.get(r.CourseId); if (!o) continue; (o.subtypes ||= new Set()); if (r.Enabled) o.subtypes.add(r.Id); }
@@ -86,7 +88,7 @@ export function diffDbs(bufA, bufB) {
     const a = A.raw(name), b = B.raw(name), t = { sqlA: A.sql(name), sqlB: B.sql(name), colsA: a.cols, colsB: b.cols, countA: a.rows.length, countB: b.rows.length };
     out.tables[name] = t;
     if (name === 'Notes') continue;
-    const fix = r => r.map(cell);
+    const fix = name === 'Courses' ? r => r.map(v => v instanceof Uint8Array ? 'b64:' + btoa(String.fromCharCode(...v)) : v) : r => r.map(cell);
     if (a.rows.length + b.rows.length <= 4000 && name !== 'Items') { t.allA = a.rows.map(fix); t.allB = b.rows.map(fix); continue; }
     const mapA = new Map(a.rows.map(r => [r[0], r])), seen = new Set(), added = [], changed = [];
     for (const r of b.rows) {

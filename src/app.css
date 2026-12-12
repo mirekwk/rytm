@@ -190,6 +190,9 @@ main { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .lgroup .link { font: 12px var(--sans); }
 .crumbs .kind.list::before { background: var(--typo); }
 
+.plan-t .name select.subset { display: block; margin-top: 4px; height: 28px; max-width: 100%; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--muted); font: 13px var(--sans); padding: 0 6px; cursor: pointer; }
+.plan-t .name select.subset:hover { color: var(--ink); border-color: var(--faint); }
+
 /* terminarz */
 .calhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .calhead h1 { margin: 0; }

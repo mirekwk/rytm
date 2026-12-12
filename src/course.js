@@ -94,12 +94,14 @@ export class Course {
     else for (let i = this.layers.length - 1; i >= 0 && !stream; i--) { const e = this.layers[i].get(name); if (e) stream = entryStream(e); }
     if (!stream) return null;
     const rd = stream.pipeThrough(new TextDecoderStream()).getReader(); let s = '';
-    while (s.length < 200000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
+    while (s.length < 400000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
     rd.cancel().catch(() => {});
     const tag = t => { const m = s.match(new RegExp(`<${t}(?: [^>]*)?>([^<]*)</${t}>`)); return m ? unent(m[1]).trim() : ''; };
     const desc = s.match(/<description lang="pl">([^<]*)</);
     return { guid: tag('guid'), title: tag('title'), type: tag('type'), perDay: +tag('default-items-per-day') || 0,
-      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '' };
+      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '', sorting: tag('sorting'),
+      // zestawy słów zdefiniowane w kursie (np. CAE, CPE, IELTS) — w SuperMemo to „filtr” kursu
+      subsets: [...s.matchAll(/<define-subset id="(\d+)" name="([^"]*)"/g)].map(m => ({ id: +m[1], name: unent(m[2]) })) };
   }
 
   /** Pełny spis treści (parser strumieniowy elementów, szybki także dla 10 MB). */
@@ -113,6 +115,7 @@ export class Course {
       const a = {}; for (const x of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[x[1]] = x[2];
       const n = { id: +a.id, type: a.type, sub: +a.subtype || 0, name: unent(a.name || ''), kw: a.keywords ? unent(a.keywords) : '',
         pos: a.partOfSpeech || '', dis: a.disabled === 'true', parent: stack.at(-1), kids: [] };
+      if (a.subsets) n.subs = a.subsets.split(',').map(Number);
       stack.at(-1).kids.push(n); byId.set(n.id, n);
       if (!m[2]) stack.push(n);
     }
