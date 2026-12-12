@@ -1,0 +1,2570 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Rytm — kursy SuperMemo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23162033'/%3E%3Ccircle cx='7' cy='16' r='3' fill='%23fff'/%3E%3Ccircle cx='14' cy='16' r='3' fill='%23fff'/%3E%3Ccircle cx='25' cy='16' r='3' fill='%23ffd43b'/%3E%3C/svg%3E">
+<style>/* Rytm — czytnik kursów SuperMemo. Jeden arkusz, bez zewnętrznych czcionek i grafik. */
+:root {
+  --paper: #e6ebf0; --sheet: #fafbfc; --ink: #162033; --muted: #5a6678; --faint: #8b96a6;
+  --rule: #cfd7e0; --hl: #ffd43b; --hl-soft: #fff0b3; --ok: #0f8a62; --ok-soft: #d6f2e6;
+  --bad: #c03a2b; --bad-soft: #fbe1dd; --typo: #a86400; --typo-soft: #fdebc8; --focus: #2f6fdb;
+  --serif: "Sitka Text", "Iowan Old Style", "Charter", "Georgia", serif;
+  --sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+  --r: 10px; color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --paper: #0f141b; --sheet: #161d27; --ink: #e5eaf1; --muted: #98a3b4; --faint: #6c7788;
+  --rule: #273140; --hl: #f5c518; --hl-soft: #4a3f12; --ok: #3cc596; --ok-soft: #123a2e;
+  --bad: #f2705f; --bad-soft: #43211d; --typo: #f0a63a; --typo-soft: #42301a; --focus: #7aa7ff; color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f141b; --sheet: #161d27; --ink: #e5eaf1; --muted: #98a3b4; --faint: #6c7788;
+    --rule: #273140; --hl: #f5c518; --hl-soft: #4a3f12; --ok: #3cc596; --ok-soft: #123a2e;
+    --bad: #f2705f; --bad-soft: #43211d; --typo: #f0a63a; --typo-soft: #42301a; --focus: #7aa7ff; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+[hidden] { display: none !important; }
+kbd { font: 600 11px/1 var(--sans); color: var(--faint); border: 1px solid var(--rule); border-radius: 4px; padding: 2px 5px; }
+
+/* górny pasek */
+.bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule); }
+.brand { display: flex; align-items: center; gap: 8px; font: 600 18px/1 var(--serif); letter-spacing: .01em; background: none; border: 0; padding: 6px 4px; }
+.brand svg { width: 30px; height: 14px; }
+.bar .where { flex: 0 1 auto; min-width: 0; margin-left: auto; font: 15px/1.2 var(--serif); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--muted); }
+.icon:hover { background: var(--sheet); color: var(--ink); }
+.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.toc-btn { display: none; }
+
+/* przyciski */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px;
+  border: 1px solid var(--rule); background: var(--sheet); font-weight: 600; }
+.btn:hover { border-color: var(--faint); }
+.btn.main { background: var(--ink); color: var(--sheet); border-color: var(--ink); box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 55%, #000); transform: translateY(-1px); }
+.btn.main:active { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 55%, #000); }
+.btn:disabled { opacity: .45; cursor: default; }
+.link { background: none; border: 0; padding: 0; color: var(--focus); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ekran powitalny */
+.welcome { max-width: 560px; margin: 12vh auto 0; padding: 0 24px; }
+.welcome h1 { font: 500 clamp(34px, 6vw, 52px)/1.05 var(--serif); margin: 0 0 18px; letter-spacing: -.01em; }
+.welcome h1 .dots { display: block; width: 110px; height: 22px; margin-bottom: 26px; }
+.welcome p { color: var(--muted); margin: 0 0 14px; font-size: 17px; }
+.welcome .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 14px; }
+.welcome small { color: var(--faint); }
+
+/* układ: lewy panel jak w SuperMemo + strona */
+.bar, .app { zoom: var(--ui, 1); }
+.app { display: grid; grid-template-columns: var(--side, 320px) 1fr; height: calc(100dvh / var(--ui, 1) - 56px); }
+.app.full { grid-template-columns: 1fr; }
+.side { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 0; border-right: 1px solid var(--rule); background: var(--paper); }
+.panel { background: var(--sheet); border-radius: 14px; box-shadow: 0 1px 0 var(--rule); min-height: 0; display: flex; flex-direction: column; }
+.panel h2 { font: 600 13px/1 var(--sans); color: var(--muted); margin: 0; padding: 12px 14px 8px; }
+.plan { flex: none; max-height: var(--planh, 42%); }
+#plan { list-style: none; margin: 0; padding: 0 6px 8px; overflow: auto; }
+#plan .pc { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 7px 8px; border-radius: 9px; font-size: 14px; line-height: 1.25; }
+#plan .pc:hover { background: var(--paper); }
+#plan .pc .t { flex: 1; min-width: 0; }
+#plan .pc .n { font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums; background: var(--hl); color: #1d1600; padding: 4px 7px; border-radius: 20px; }
+#plan .pc .n.zero { background: none; color: var(--ok); }
+#plan li.on > .pc { font-weight: 600; }
+.phases { list-style: none; margin: 0 0 6px; padding: 0 0 0 10px; }
+.phases button { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; padding: 5px 8px; border-radius: 8px; font-size: 13px; color: var(--muted); text-align: left; }
+.phases button:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+.phases button.cur { color: var(--ink); background: var(--paper); font-weight: 600; }
+.phases button:disabled { opacity: .55; cursor: default; }
+.phases b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ph { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ph.list { background: var(--typo); }
+.phases button.locked { box-shadow: inset 3px 0 0 var(--ink); }
+.ph.due { background: var(--ok); } .ph.new { background: var(--focus); } .ph.drill { background: var(--bad); }
+.tocp { flex: 1; }
+.tocp h2 { padding-bottom: 6px; }
+.find { padding: 0 10px 8px; }
+.find input { width: 100%; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+#toc { overflow: auto; flex: 1; padding: 0 4px 10px; overscroll-behavior: contain; }
+#toc ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+#toc > ul { padding-left: 0; }
+#toc button { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: 0; background: none; padding: 4px 8px; border-radius: 8px; font-size: 13.5px; line-height: 1.3; color: var(--ink); }
+#toc button:hover { background: var(--paper); }
+#toc .grp > button::before { content: ""; width: 6px; height: 6px; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; flex: none; margin: 0 2px; }
+#toc .grp.open > button::before { transform: rotate(45deg); }
+#toc .word > button { font-family: var(--serif); font-size: 15px; }
+#toc button small { color: var(--faint); font: 11.5px var(--sans); }
+#toc .pg > button { color: var(--muted); }
+#toc .pg > button[aria-current="page"] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--hl); }
+#toc .off > button { opacity: .45; }
+#toc .hits button { flex-wrap: wrap; column-gap: 6px; row-gap: 0; font-family: var(--serif); font-size: 15px; color: var(--ink); }
+#toc .hits .in { width: 100%; }
+.pad { padding: 10px; }
+.st { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-left: auto; }
+.st.s1 { background: var(--faint); } .st.due { background: var(--hl); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hl) 35%, transparent); }
+.st.s3 { background: var(--ok); }
+.rep { flex: none; }
+#rep { padding: 2px 14px 14px; font-size: 13.5px; }
+.ivl { height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; margin: 2px 0 10px; }
+.ivl i { display: block; height: 100%; background: linear-gradient(90deg, var(--ok), var(--hl)); border-radius: 4px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 10px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.gdots { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+.gd { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.gd.g1 { background: var(--bad); } .gd.g2 { background: var(--typo); } .gd.g3 { background: var(--ok); }
+.mute { color: var(--muted); } .small { font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+dialog .row { justify-content: flex-end; }
+.btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+.btn.big { min-height: 52px; padding: 0 30px; font-size: 17px; }
+main { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
+.app.full main { height: auto; }
+
+/* nawigacja w pasku */
+.nav { display: flex; gap: 2px; margin-left: 8px; }
+.gsearch { position: relative; flex: 1; max-width: 520px; margin: 0 8px 0 12px; display: flex; align-items: center; }
+.gsearch[hidden] { display: none; }
+.gsearch > svg { position: absolute; left: 12px; width: 17px; height: 17px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.gsearch input { width: 100%; height: 38px; padding: 0 64px 0 38px; border-radius: 11px; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); font: 14.5px var(--sans); }
+.gsearch input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); }
+.gsearch > kbd { position: absolute; right: 10px; pointer-events: none; }
+.gsearch input:focus ~ kbd { display: none; }
+.gres { position: absolute; top: calc(100% + 6px); left: 0; width: min(680px, 92vw); max-height: 70vh; overflow: auto; z-index: 40; border-radius: 14px;
+  background: var(--sheet); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .45), 0 0 0 1px var(--rule); }
+.gres .results { margin: 0; box-shadow: none; }
+.nav button { border: 0; background: none; padding: 8px 12px; border-radius: 9px; font-size: 14px; color: var(--muted); }
+.nav button:hover { background: var(--sheet); color: var(--ink); }
+.side-btn { display: none; }
+
+/* Na dzisiaj masz zaplanowane */
+.today, .cal { width: min(980px, 100% - 32px); margin: 0 auto; padding: 34px 0 60px; }
+.today .date { color: var(--muted); margin: 0 0 4px; font-size: 14px; }
+.today .date::first-letter { text-transform: uppercase; }
+.today h1, .cal h1 { font: 500 clamp(28px, 4vw, 38px)/1.15 var(--serif); margin: 0 0 22px; letter-spacing: -.01em; }
+.today .lead { color: var(--muted); font-size: 17px; }
+.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: var(--hl-soft); padding: 12px 16px; border-radius: 14px; margin-bottom: 20px; font-size: 15px; }
+.hint .btn { margin-left: auto; }
+.tbl { overflow-x: auto; background: var(--sheet); border-radius: 16px; box-shadow: 0 1px 0 var(--rule); margin-bottom: 22px; }
+.plan-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.plan-t th { font: 600 12.5px/1.2 var(--sans); color: var(--muted); text-align: left; padding: 14px 14px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.plan-t td { padding: 11px 14px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); }
+.plan-t tbody tr:last-child td { border-bottom: 0; }
+.plan-t tfoot td { border-top: 1px solid var(--rule); border-bottom: 0; font-weight: 600; }
+.plan-t .num { text-align: right; }
+.plan-t th.num { text-align: right; }
+.plan-t td.zero { color: var(--faint); }
+.plan-t td.due:not(.zero) { font-weight: 700; }
+.plan-t .name { font: 17px/1.3 var(--serif); }
+.link0 { border: 0; background: none; padding: 0; text-align: left; font: inherit; }
+.link0:hover { text-decoration: underline; text-decoration-color: var(--hl); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.pct span { display: block; }
+.pbar { display: block; height: 4px; background: var(--rule); border-radius: 2px; margin-top: 4px; min-width: 70px; overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--ok); }
+.step { display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: 9px; overflow: hidden; }
+.step button { width: 30px; height: 30px; border: 0; background: none; font-size: 16px; }
+.step button:hover { background: var(--paper); }
+.step output { min-width: 30px; text-align: center; font-weight: 600; }
+
+/* Moja lista */
+.mylist { width: min(860px, 100% - 32px); margin: 0 auto; padding: 34px 0 60px; }
+.mylist h1 { font: 500 clamp(28px, 4vw, 38px)/1.15 var(--serif); margin: 0 0 6px; }
+.bigsearch { width: 100%; height: 52px; margin: 18px 0 10px; padding: 0 18px; font: 18px var(--sans); border-radius: 14px; border: 1.5px solid var(--rule); background: var(--sheet); color: var(--ink); }
+.bigsearch:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+.results { list-style: none; margin: 0 0 26px; padding: 0; background: var(--sheet); border-radius: 14px; box-shadow: 0 1px 0 var(--rule); }
+.results:empty { display: none; }
+.results li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); }
+.results li:last-child { border-bottom: 0; }
+.results .t { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 2px 4px; border-radius: 8px; }
+.results .t:hover b { text-decoration: underline; text-decoration-color: var(--hl); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.results .t b { font: 500 17px var(--serif); }
+.results .t .pl { color: var(--muted); font-size: 14px; }
+.results .t .pos { color: var(--faint); font: 13px var(--sans); }
+.results .t small { display: block; color: var(--faint); font-size: 12px; }
+.st2 { font-size: 12px; color: var(--muted); white-space: nowrap; } .st2.new { color: var(--focus); } .st2.on { color: var(--typo); font-weight: 600; }
+.lhead { display: flex; align-items: center; gap: 12px; margin: 8px 0 10px; }
+.lhead h2 { font: 500 22px var(--serif); margin: 0; flex: 1; }
+.lgroup { background: var(--sheet); border-radius: 14px; padding: 12px 16px; margin-bottom: 10px; box-shadow: 0 1px 0 var(--rule); }
+.lgroup h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 6px; }
+.lgroup ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.lgroup li { display: flex; gap: 8px; align-items: baseline; font: 16px var(--serif); }
+.lgroup .link { font: 12px var(--sans); }
+.crumbs .kind.list::before { background: var(--typo); }
+
+/* terminarz */
+.calhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.calhead h1 { margin: 0; }
+.calhead .grow { flex: 1; }
+.calhead select { height: 38px; border-radius: 10px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); padding: 0 10px; font: inherit; max-width: 100%; }
+.calnav { display: flex; align-items: center; gap: 8px; margin: 20px 0 12px; }
+.calnav h2 { font: 500 22px/1 var(--serif); margin: 0 6px; min-width: 190px; text-align: center; }
+.calnav h2::first-letter { text-transform: uppercase; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dow { font-size: 12px; color: var(--faint); text-align: center; padding-bottom: 2px; }
+.day { position: relative; min-height: 74px; border-radius: 12px; background: var(--sheet); padding: 8px; box-shadow: 0 1px 0 var(--rule); }
+.day.blank { background: none; box-shadow: none; }
+.day .dn { font-size: 13px; color: var(--muted); }
+.day.past .dn { color: var(--faint); }
+.day.today { box-shadow: inset 0 0 0 2px var(--ink); }
+.day .cnt { position: absolute; right: 8px; bottom: 8px; font: 600 15px/1 var(--sans); font-variant-numeric: tabular-nums; padding: 5px 8px; border-radius: 8px;
+  background: color-mix(in srgb, var(--hl) calc(var(--a, .3) * 100%), transparent); color: var(--ink); }
+.day.past .cnt { background: color-mix(in srgb, var(--ok) calc(var(--a, .3) * 60%), transparent); }
+.week h2 { font: 500 20px/1.2 var(--serif); margin: 30px 0 12px; }
+.bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 170px; background: var(--sheet); border-radius: 14px; padding: 14px 12px 10px; box-shadow: 0 1px 0 var(--rule); }
+.bars .b { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.bars .b i { width: 70%; max-width: 30px; background: var(--hl); border-radius: 6px 6px 2px 2px; min-height: 2px; }
+.bars .b.today i { background: var(--ink); }
+.bars .v { font: 600 11.5px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); }
+.bars .l { font-size: 11px; color: var(--faint); }
+
+/* kartka ze stroną */
+.page { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
+.sheet { width: min(var(--sheetw, 780px), 100% - 32px); margin: 24px auto 0; background: var(--sheet); border-radius: 18px; padding: 28px clamp(20px, 4vw, 44px) 36px;
+  box-shadow: 0 1px 0 var(--rule), 0 18px 40px -28px color-mix(in srgb, var(--ink) 35%, transparent); }
+.algo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.sheet { position: relative; isolation: isolate; }
+.sheet .bg { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background-size: cover; background-position: right center;
+  opacity: .42; -webkit-mask-image: linear-gradient(to right, transparent 38%, #000 92%); mask-image: linear-gradient(to right, transparent 38%, #000 92%); animation: bgin .6s ease-out; }
+:root[data-theme="dark"] .sheet .bg { opacity: .14; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sheet .bg { opacity: .14; } }
+@keyframes bgin { from { opacity: 0; } }
+.crumbs { color: var(--faint); font-size: 13px; margin-bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+.crumbs span + span::before { content: "/"; margin-right: 6px; color: var(--rule); }
+.crumbs .kind { font-weight: 600; color: var(--ink); }
+.crumbs .kind::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--faint); vertical-align: 1px; }
+.crumbs .kind.due::before { background: var(--ok); } .crumbs .kind.new::before { background: var(--focus); } .crumbs .kind.drill::before { background: var(--bad); }
+.crumbs .kind + span::before { content: "·"; }
+.instr { color: var(--muted); font-size: calc(15px * var(--qs, 1)); margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px dashed var(--rule); }
+.instr .pl { display: block; color: var(--faint); font-size: 14px; }
+.q, .a { font: calc(19px * var(--qs, 1))/1.6 var(--serif); }
+.q strong { font-weight: 600; }
+.q .pl, .a .pl { display: block; font: 15px/1.45 var(--sans); color: var(--muted); margin: 2px 0 6px; }
+.q .pl:empty { display: none; }
+.hide-pl .q .pl { filter: blur(5px); cursor: pointer; transition: filter .2s; }
+.hide-pl .q .pl:hover, .hide-pl.done .q .pl { filter: none; }
+.q p, .a p { margin: 4px 0; }
+.gap { display: block; height: .7em; }
+.gap + small, p + small { margin-top: 10px; }
+.ex { color: var(--muted); font-style: italic; }
+.q small, .a small { display: inline-block; font: 600 12px/1.4 var(--sans); color: var(--faint); margin-top: 6px; }
+.gfx { max-width: 46%; height: auto; border-radius: 12px; margin: 0 0 12px 16px; }
+.gfx.right { float: right; }
+.a { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); animation: rise .25s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* miejsce na odpowiedź: zwykłe pole w zdaniu */
+.slot { position: relative; display: inline-block; vertical-align: baseline; margin: 2px 2px; font: inherit; color: var(--ink); }
+.slot input { width: calc(var(--n, 6) * .6em + 1.1em); max-width: 100%; font: inherit; color: inherit; padding: .12em .45em; line-height: 1.35;
+  border: 1.5px solid var(--rule); border-radius: 9px; background: var(--paper); outline: none; caret-color: var(--focus); transition: border-color .15s, box-shadow .15s; }
+.slot input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); background: var(--sheet); }
+.slot.pick, .slot.build { min-width: calc(var(--n, 6) * .6em + 1.1em); min-height: 1.6em; padding: .1em .55em; border: 1.5px dashed var(--rule); border-radius: 9px; background: var(--paper); cursor: pointer; line-height: 1.35; }
+.slot.pick:focus-visible { border-color: var(--focus); outline: none; }
+.slot.pick:not(.filled) { color: var(--faint); }
+.slot.pick.filled, .slot.build:not(:empty) { border-style: solid; }
+.slot.build { letter-spacing: .06em; }
+.slot.ok input, .slot.ok.pick, .slot.ok.build { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); border-style: solid; }
+.slot.ok::after { content: "✓"; font: 700 14px/1 var(--sans); color: var(--ok); margin-left: 5px; }
+.slot.typo input { border-color: var(--typo); background: var(--typo-soft); }
+.slot.bad input { border-color: var(--bad); background: var(--bad-soft); }
+.slot.typo input, .slot.bad input { text-decoration: line-through; text-decoration-color: var(--bad); color: var(--muted); width: auto; field-sizing: content; min-width: 2ch; }
+.slot .fix { font-weight: 600; color: var(--ink); padding: 0 .2em 0 .45em; }
+.slot .fix mark { background: none; color: var(--typo); text-decoration: underline wavy var(--typo); text-underline-offset: 4px; }
+.slot.bad.pick, .slot.bad.build { border: 1.5px solid var(--ok); background: var(--ok-soft); color: var(--ink); font-weight: 600; }
+.slot .alt { font: 12px/1 var(--sans); color: var(--muted); margin-left: 6px; }
+.was { color: var(--bad); text-decoration-thickness: 1.5px; margin-right: .25em; font-size: .9em; }
+
+/* opcje do wyboru */
+.tray { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; }
+.chip, .choice, .tile { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--rule); background: var(--paper); border-radius: 12px; font: calc(16px * var(--qs, 1))/1.3 var(--serif); }
+.chip { padding: 9px 14px; }
+.chip[aria-pressed="true"], .choice[aria-pressed="true"] { border-color: var(--ink); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--ink); }
+.chip.right, .choice.right { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); opacity: 1; }
+.chip.wrong, .choice.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); opacity: 1; text-decoration: line-through; }
+.chip:disabled, .choice:disabled { cursor: default; }
+.chip:disabled:not(.right):not(.wrong), .choice:disabled:not(.right):not(.wrong) { opacity: .5; }
+.choices { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.choice { width: 100%; text-align: left; padding: 12px 14px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.tile { width: 46px; height: 50px; justify-content: center; font-size: 22px; box-shadow: 0 3px 0 var(--rule); }
+.tile:disabled { opacity: .25; box-shadow: none; transform: translateY(3px); cursor: default; }
+
+/* wynik i notatka */
+.verdict { margin-top: 20px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.verdict small { font-weight: 400; color: var(--muted); }
+.verdict.ok { color: var(--ok); } .verdict.typo, .verdict.synonym { color: var(--typo); } .verdict.wrong { color: var(--bad); }
+.notebox { width: min(var(--sheetw, 780px), 100% - 32px); margin: 12px auto 0; }
+.note { padding: 12px 16px; border-radius: 14px; background: var(--hl-soft); font: 15px/1.5 var(--sans); cursor: pointer; }
+.note .nt { white-space: pre-wrap; }
+.note b { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; font-weight: 600; }
+.note.edit { cursor: default; }
+.note textarea { width: 100%; border: 0; background: transparent; font: inherit; color: var(--ink); resize: vertical; outline: none; margin: 4px 0 8px; }
+
+/* pasek działań: narzędzia po lewej, odpowiedź i oceny po prawej (jak w SuperMemo) */
+.act { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: flex-end; gap: 12px; padding: 18px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--paper) 35%); }
+.tools { display: flex; gap: 2px; flex: 1; }
+.grades { display: flex; gap: 8px; align-items: center; }
+.btn.check { min-width: 200px; min-height: 52px; font-size: 16px; }
+.grade { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-width: 124px; padding: 9px 14px 10px; border-radius: 14px;
+  border: 1.5px solid var(--rule); background: var(--sheet); text-align: left; box-shadow: 0 3px 0 var(--rule); }
+.grade:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--rule); }
+.grade kbd { grid-row: 1 / 3; }
+.grade .gl { font-weight: 700; font-size: 16px; }
+.grade .gi { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grade.g1 { --c: var(--bad); --cs: var(--bad-soft); } .grade.g2 { --c: var(--typo); --cs: var(--typo-soft); } .grade.g3 { --c: var(--ok); --cs: var(--ok-soft); }
+.grade .gl { color: var(--c); }
+.grade:hover, .grade.sug { border-color: var(--c); background: var(--cs); box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 45%, transparent); }
+.play.on { color: var(--ink); background: var(--hl-soft); }
+
+/* ustawienia */
+dialog { border: 0; border-radius: 20px; padding: 0; width: min(560px, 100% - 24px); background: var(--sheet); color: var(--ink);
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / .5); }
+dialog::backdrop { background: rgb(10 14 20 / .45); }
+dialog form { padding: 24px 26px 22px; }
+dialog h3 { font: 500 24px/1.2 var(--serif); margin: 0 0 18px; }
+.set { padding: 16px 0; border-top: 1px solid var(--rule); }
+.set > b { display: block; margin-bottom: 4px; }
+.set p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+.set .val { font: 15px/1.4 var(--serif); color: var(--ink); word-break: break-word; }
+.set .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.set .btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
+.tg { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 0; cursor: pointer; }
+.tg input[type="checkbox"] { appearance: none; width: 42px; height: 24px; border-radius: 12px; background: var(--rule); position: relative; transition: background .2s; flex: none; margin: 0; cursor: pointer; }
+.tg input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--sheet); transition: transform .2s; box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+.tg input[type="checkbox"]:checked { background: var(--ok); } .tg input[type="checkbox"]:checked::after { transform: translateX(18px); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; background: none; padding: 7px 12px; font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: var(--ink); color: var(--sheet); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 50; max-width: calc(100% - 32px); box-shadow: 0 10px 30px -10px rgb(0 0 0 / .4); }
+.toast .link { color: var(--hl); font-weight: 600; }
+.range { appearance: auto; width: 160px; accent-color: var(--ok); }
+dialog p#askP { color: var(--muted); }
+
+/* tryb pełnoekranowy: tylko pytanie, odpowiedź i przyciski */
+.focus-bar { position: fixed; top: 12px; right: 14px; z-index: 30; display: none; gap: 6px; }
+body.focus .focus-bar { display: flex; }
+.focus-bar .btn { min-height: 34px; font-size: 13px; padding: 0 12px; border-radius: 10px; background: color-mix(in srgb, var(--sheet) 85%, transparent); backdrop-filter: blur(6px); }
+.focus-left { position: fixed; top: 16px; left: 18px; z-index: 30; display: none; font: 13px var(--sans); color: var(--faint); }
+body.focus .focus-left { display: block; }
+body.focus .bar { display: none; }
+body.focus .app { grid-template-columns: 1fr; height: calc(100dvh / var(--ui, 1)); }
+body.focus .side { display: none; }
+body.focus .sheet { margin-top: 56px; }
+body.focus.plan-open .side { display: flex; position: fixed; top: 56px; left: 14px; bottom: auto; width: var(--side, 320px); max-height: calc(100dvh - 80px); z-index: 25;
+  background: none; border: 0; padding: 0; }
+body.focus.plan-open .side .tocp, body.focus.plan-open .side .rep { display: none; }
+body.focus.plan-open .plan { max-height: calc(100dvh - 90px); box-shadow: 0 20px 50px -20px rgb(0 0 0 / .4), 0 0 0 1px var(--rule); }
+.sizes .sz { display: grid; grid-template-columns: 1fr 160px 52px; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; }
+.sizes output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .side { position: fixed; inset: 56px auto 0 0; width: min(360px, 90vw); z-index: 15; transform: translateX(-104%); transition: transform .22s ease; box-shadow: 20px 0 40px -30px rgb(0 0 0 / .5); }
+  .side.open { transform: none; }
+  .side-btn { display: inline-grid; }
+  .side-btn[hidden] { display: none; }
+  .nav { margin-left: 0; } .nav button { padding: 8px; }
+  .bar .where { display: none; }
+  .gsearch { margin: 0 4px; } .gsearch > kbd { display: none; } .gsearch input { padding-right: 10px; }
+  .sheet { margin-top: 12px; border-radius: 16px; }
+  .q, .a { font-size: 18px; }
+  .gfx { max-width: 40%; }
+  .act { flex-wrap: wrap; padding-top: 10px; }
+  .tools { flex: none; width: 100%; }
+  .grades { flex: 1; }
+  .grades .btn.check { flex: 1; min-width: 0; }
+  .grade { flex: 1; min-width: 0; padding: 8px 10px; grid-template-columns: 1fr; }
+  .grade kbd { display: none; }
+  .plan-t .lim, .plan-t th.lim { display: none; }
+  .plan-t td, .plan-t th { padding: 10px 6px; font-size: 14px; }
+  .plan-t th { font-size: 11px; white-space: normal; }
+  .plan-t .name { font-size: 15px; }
+  .pbar { min-width: 0; }
+  .today, .cal { width: calc(100% - 20px); padding-top: 20px; }
+  .toast { top: 66px; bottom: auto; }
+  .day { min-height: 54px; padding: 5px; } .day .cnt { right: 4px; bottom: 4px; font-size: 12px; padding: 3px 5px; }
+  .bars { gap: 3px; padding: 10px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <button class="icon side-btn" id="sideBtn" type="button" aria-label="Plan i spis treści" aria-controls="side" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <button class="brand" id="brand" type="button" aria-label="Rytm, plan na dziś">Rytm</button>
+  <nav class="nav" id="nav" hidden>
+    <button type="button" id="navToday">Na dziś</button>
+    <button type="button" id="navList">Moja lista</button>
+    <button type="button" id="navCal">Terminarz</button>
+  </nav>
+  <div class="gsearch" id="gs" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="gq" placeholder="Szukaj słowa we wszystkich kursach" aria-label="Szukaj słowa we wszystkich kursach" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+    <div class="gres" id="gres" hidden></div>
+  </div>
+  <span class="where" id="where"></span>
+  <button class="icon" id="focusBtn" type="button" aria-label="Tryb pełnoekranowy (F11)" title="Tryb pełnoekranowy (F11)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="icon" id="gear" type="button" aria-label="Ustawienia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+</header>
+<div class="focus-left" id="focusLeft"></div>
+<div class="focus-bar" id="focusBar"><button class="btn" type="button" id="focusPlan">Plan nauki</button><button class="btn" type="button" id="focusExit">Zakończ pełny ekran (Esc)</button></div>
+<div class="app" id="app">
+  <aside class="side" id="side" hidden>
+    <section class="panel plan" aria-labelledby="planH"><h2 id="planH">Plan nauki</h2><ul id="plan"></ul></section>
+    <section class="panel tocp" aria-labelledby="tocH">
+      <h2 id="tocH">Spis treści</h2>
+      <div class="list" id="toc"></div>
+    </section>
+    <section class="panel rep" aria-labelledby="repH"><h2 id="repH">Powtórka</h2><div id="rep"><p class="mute">Wybierz kurs z planu.</p></div></section>
+  </aside>
+  <main id="main"></main>
+</div>
+<dialog id="settings" aria-labelledby="sTitle">
+  <form method="dialog">
+    <h3 id="sTitle">Ustawienia</h3>
+    <div class="set">
+      <b>Folder z kursami</b>
+      <p>Folder z podfolderami kursów (pliki course.smpak i course.smdif). Rytm tylko je czyta.</p>
+      <p class="val" id="sRoot"></p>
+      <div class="row"><button class="btn" type="button" id="sRootPick">Zmień folder</button></div>
+    </div>
+    <div class="set">
+      <b>Folder na postępy</b>
+      <p>Tu Rytm zapisuje Twoje powtórki i notatki, wszystko w jednym pliku rytm-postepy.json. Najlepiej folder, który ma kopię zapasową, np. na Dysku Google.</p>
+      <p class="val" id="sData"></p>
+      <div class="row"><button class="btn" type="button" id="sDataPick">Wybierz folder</button></div>
+    </div>
+    <div class="set">
+      <b>Konwersja bazy SuperMemo</b>
+      <p>Zamienia Repetitions.dat na pliki Rytmu (terminy powtórek, historię i notatki). Potem Rytm działa na swoich plikach i baza SuperMemo nie jest mu potrzebna. Konwersję możesz powtórzyć, jeśli dalej uczysz się w SuperMemo. W oknie wyboru wpisz w pasku adresu <b>%APPDATA%\SuperMemo World\SuperMemo UX</b> i wejdź do folderu profilu. Zamknij wcześniej SuperMemo. Plik SuperMemo nie jest zmieniany.</p>
+      <p class="val" id="sDb"></p>
+      <div class="row">
+        <button class="btn" type="button" id="sDbLoad">Konwertuj ponownie</button>
+        <button class="btn" type="button" id="sDbPick">Wybierz plik i konwertuj</button>
+      </div>
+    </div>
+    <div class="set">
+      <b>Profesor Henry</b>
+      <p>Wskaż folder programu (np. „Profesor Henry 6.0 Slownictwo” albo starszy „Angielski CD - Idioms_Phrasal Verbs”). Rytm odczyta słówka, zdania i nagrania, a postępy z najnowszego profilu przerobi na swoje. Możesz dodać oba programy.</p>
+      <p class="val" id="sHenry"></p>
+      <div class="row"><button class="btn" type="button" id="sHenryAdd">Dodaj folder Henry'ego</button><button class="btn" type="button" id="sHenryAgain">Konwertuj postępy ponownie</button></div>
+    </div>
+    <div class="set">
+      <b>Algorytm powtórek</b>
+      <div class="algo-row"><span>Kursy SuperMemo</span><div class="seg" role="group" aria-label="Algorytm dla kursów SuperMemo" id="sAlgo"><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
+      <div class="algo-row"><span>Profesor Henry</span><div class="seg" role="group" aria-label="Algorytm dla Profesora Henry'ego" id="sAlgoH"><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
+      <p style="margin-top:8px">FSRS dopasowuje odstępy do tego, jak zapamiętujesz. SM-2 to klasyczny, prosty algorytm SuperMemo.</p>
+      <label class="tg" id="sRetRow"><span>Docelowa skuteczność <output id="sRetOut"></output></span><input type="range" id="sRet" min="80" max="97" step="1" class="range"></label>
+    </div>
+    <div class="set">
+      <b>Sprawdzanie odpowiedzi</b>
+      <p>Zawsze zaliczane: wielkie i małe litery, pisownia brytyjska i amerykańska (colour, color), spacja lub łącznik (ice cream, ice-cream), „to” i rodzajnik na początku. Literówki to jedna pomyłka w słowie (dwie w długich słowach), np. przestawione litery albo brak polskich znaków.</p>
+      <div class="seg" role="group" aria-label="Literówki" id="sTypo"><button type="button" data-v="prawie">Literówka = Prawie</button><button type="button" data-v="wiem">Literówka = Wiem</button><button type="button" data-v="zle">Literówka = błąd</button></div>
+    </div>
+    <div class="set">
+      <label class="tg"><span>Odtwarzaj nagrania automatycznie</span><input type="checkbox" id="sAuto"></label>
+      <label class="tg"><span>Tła kategorii z kursów SuperMemo</span><input type="checkbox" id="sBg"></label>
+      <label class="tg"><span>Zasłaniaj polskie tłumaczenie w pytaniu</span><input type="checkbox" id="sPl"></label>
+    </div>
+    <div class="set sizes">
+      <b>Wielkość</b>
+      <label class="sz"><span>Tekst pytania i odpowiedzi</span><input type="range" class="range" data-k="qs" min="80" max="170" step="5"><output></output></label>
+      <label class="sz"><span>Cały interfejs</span><input type="range" class="range" data-k="ui" min="80" max="140" step="5"><output></output></label>
+      <label class="sz"><span>Szerokość kartki</span><input type="range" class="range" data-k="sheetw" min="560" max="1300" step="20"><output></output></label>
+      <label class="sz"><span>Szerokość panelu bocznego</span><input type="range" class="range" data-k="side" min="240" max="460" step="10"><output></output></label>
+      <label class="sz"><span>Wysokość planu nauki</span><input type="range" class="range" data-k="planh" min="20" max="70" step="2"><output></output></label>
+      <div class="row" style="justify-content:flex-start"><button class="btn small" type="button" id="sizeReset">Przywróć domyślne</button></div>
+    </div>
+    <div class="set">
+      <b>Wygląd</b>
+      <div class="seg" role="group" aria-label="Motyw" id="sTheme"><button type="button" data-v="auto">Jak w systemie</button><button type="button" data-v="light">Jasny</button><button type="button" data-v="dark">Ciemny</button></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn main" value="close">Gotowe</button></div>
+  </form>
+</dialog>
+<dialog id="ask" aria-labelledby="askT">
+  <form method="dialog"><h3 id="askT"></h3><p id="askP"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" value="no" id="askNo">Anuluj</button><button class="btn main" value="yes" id="askYes">Tak</button></div>
+  </form>
+</dialog>
+<script>(() => {
+'use strict';
+// ---- smarch.js
+const { openArchive } = (() => {
+// Czytnik archiwów SuperMemo UX (-SMArch-): course.smpak, course.smdif, smdif2, smdif3.
+// Czyta tylko potrzebne fragmenty pliku (Blob.slice), więc nawet 1 GB otwiera się natychmiast.
+const td = new TextDecoder();
+const u32 = (b, o) => b[o] | (b[o+1] << 8) | (b[o+2] << 16) | (b[o+3] << 24) >>> 0;
+
+async function bytes(blob, start, len) {
+  return new Uint8Array(await blob.slice(start, start + len).arrayBuffer());
+}
+
+/** Otwiera archiwum i zwraca Map: nazwa pliku (małe litery) -> {blob, off, size, packed}. */
+async function openArchive(blob) {
+  const h = await bytes(blob, 0, 0x30);
+  if (td.decode(h.subarray(0, 8)) !== '-SMArch-') throw new Error('To nie jest archiwum SuperMemo');
+  const v2 = h[9] === 2;
+  const eo = u32(h, v2 ? 0x1a : 0x0c) >>> 0, no = u32(h, v2 ? 0x1e : 0x10) >>> 0;
+  const n = u32(await bytes(blob, eo, 4), 0) >>> 0;
+  const raw = await bytes(blob, eo + 4, 16 * n);
+  // nazwy: uint32 liczba znaków + napis .NET (długość 7-bitowa) w UTF-8
+  const nh = await bytes(blob, no, 4 + 5);
+  let p = 4, len = 0, sh = 0, b;
+  do { b = nh[p++]; len |= (b & 0x7f) << sh; sh += 7; } while (b & 0x80);
+  const str = td.decode(await bytes(blob, no + p, len));
+  const ents = [];
+  for (let i = 0; i < n; i++) {
+    const o = i * 16;
+    ents.push({ nameoff: u32(raw, o) >>> 0, flags: u32(raw, o + 4) >>> 0, off: u32(raw, o + 8) >>> 0, size: u32(raw, o + 12) >>> 0 });
+  }
+  // nazwy: v2 rozdzielone '|', v1 sklejone -> granice wg kolejnych przesunięć
+  const offs = [...new Set(ents.map(e => e.nameoff))].sort((a, c) => a - c);
+  const next = new Map(offs.map((o, i) => [o, i + 1 < offs.length ? offs[i + 1] : str.length]));
+  const map = new Map();
+  for (const e of ents) {
+    let name = str.slice(e.nameoff, next.get(e.nameoff));
+    if (name.endsWith('|')) name = name.slice(0, -1);
+    name = name.replace(/\\/g, '/').toLowerCase();
+    map.set(name, { blob, off: e.off, size: e.size, packed: (e.flags & 0x10000) !== 0, flags: e.flags });
+  }
+  return map;
+}
+
+return { openArchive };
+})();
+// ---- sqlite.js
+const { openSqlite } = (() => {
+// Minimalny czytnik plików SQLite (tylko odczyt tabel), bez bibliotek.
+// Wystarcza do wczytania bazy SuperMemo UX (Repetitions.dat).
+function openSqlite(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  if (new TextDecoder().decode(u8.subarray(0, 15)) !== 'SQLite format 3') throw new Error('To nie jest baza SQLite');
+  let ps = dv.getUint16(16); if (ps === 1) ps = 65536;
+  const usable = ps - u8[20];
+  const enc = dv.getUint32(56);
+  const tdec = new TextDecoder(enc === 2 ? 'utf-16le' : enc === 3 ? 'utf-16be' : 'utf-8');
+
+  function varint(p) {
+    let v = 0;
+    for (let i = 0; i < 8; i++) { const b = u8[p + i]; v = v * 128 + (b & 0x7f); if (!(b & 0x80)) return [v, p + i + 1]; }
+    return [v * 256 + u8[p + 8], p + 9];
+  }
+  // zawartość komórki (z obsługą stron przepełnienia)
+  function payload(p, size) {
+    const X = usable - 35;
+    if (size <= X) return u8.subarray(p, p + size);
+    const M = Math.floor((usable - 12) * 32 / 255) - 23;
+    const K = M + (size - M) % (usable - 4);
+    const local = K <= X ? K : M;
+    const out = new Uint8Array(size); out.set(u8.subarray(p, p + local));
+    let got = local, ov = dv.getUint32(p + local);
+    while (got < size && ov) {
+      const o = (ov - 1) * ps, n = Math.min(size - got, usable - 4);
+      out.set(u8.subarray(o + 4, o + 4 + n), got); got += n; ov = dv.getUint32(o);
+    }
+    return out;
+  }
+  function record(b) {
+    const rdv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let [hl, p] = (() => { let v = 0, i = 0; for (; i < 9; i++) { const x = b[i]; v = v * 128 + (x & 0x7f); if (!(x & 0x80)) break; } return [v, i + 1]; })();
+    const types = [];
+    while (p < hl) { let v = 0; for (;;) { const x = b[p++]; v = v * 128 + (x & 0x7f); if (!(x & 0x80)) break; } types.push(v); }
+    let q = hl; const vals = [];
+    for (const t of types) {
+      let v = null;
+      switch (t) {
+        case 0: break;
+        case 1: v = rdv.getInt8(q); q += 1; break;
+        case 2: v = rdv.getInt16(q); q += 2; break;
+        case 3: v = (rdv.getInt8(q) << 16) | rdv.getUint16(q + 1); q += 3; break;
+        case 4: v = rdv.getInt32(q); q += 4; break;
+        case 5: v = rdv.getInt16(q) * 4294967296 + rdv.getUint32(q + 2); q += 6; break;
+        case 6: v = Number(rdv.getBigInt64(q)); q += 8; break;
+        case 7: v = rdv.getFloat64(q); q += 8; break;
+        case 8: v = 0; break;
+        case 9: v = 1; break;
+        default:
+          if (t >= 12) { const n = (t - (t & 1 ? 13 : 12)) / 2; const s = b.subarray(q, q + n); v = t & 1 ? tdec.decode(s) : s.slice(); q += n; }
+      }
+      vals.push(v);
+    }
+    return vals;
+  }
+  // przejście drzewa B tabeli: wywołuje fn(rowid, wartości) dla każdego wiersza
+  function walk(page, fn) {
+    const base = (page - 1) * ps, h = page === 1 ? base + 100 : base;
+    const type = u8[h], n = dv.getUint16(h + 3);
+    const cells = h + (type === 5 || type === 2 ? 12 : 8);
+    for (let i = 0; i < n; i++) {
+      let p = base + dv.getUint16(cells + 2 * i);
+      if (type === 13) {
+        let size, rowid; [size, p] = varint(p); [rowid, p] = varint(p);
+        fn(rowid, record(payload(p, size)));
+      } else if (type === 5) walk(dv.getUint32(p), fn);
+    }
+    if (type === 5) walk(dv.getUint32(h + 8), fn);
+  }
+  const schema = [];
+  walk(1, (id, v) => schema.push({ type: v[0], name: v[1], root: v[3], sql: v[4] }));
+
+  function columns(sql) {
+    const body = sql.slice(sql.indexOf('(') + 1, sql.lastIndexOf(')'));
+    const parts = []; let d = 0, cur = '';
+    for (const ch of body) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && !d) { parts.push(cur); cur = ''; } else cur += ch; }
+    parts.push(cur);
+    return parts.map(s => s.trim()).filter(s => !/^(PRIMARY|UNIQUE|CHECK|FOREIGN|CONSTRAINT)\b/i.test(s))
+      .map(s => ({ name: s.split(/\s+/)[0].replace(/["`\[\]]/g, ''), alias: /^\S+\s+integer\s+PRIMARY\s+KEY/i.test(s) }));
+  }
+  return {
+    tables: schema.filter(s => s.type === 'table').map(s => s.name),
+    /** Zwraca wszystkie wiersze tabeli jako obiekty {kolumna: wartość}. */
+    rows(name) {
+      const t = schema.find(s => s.type === 'table' && s.name === name);
+      if (!t) return [];
+      const cols = columns(t.sql), out = [];
+      walk(t.root, (rowid, v) => {
+        const o = {};
+        cols.forEach((c, i) => { o[c.name] = c.alias ? rowid : (i < v.length ? v[i] : null); });
+        out.push(o);
+      });
+      return out;
+    }
+  };
+}
+
+return { openSqlite };
+})();
+// ---- check.js
+const { norm, variants, dist, judge, diffMarks } = (() => {
+// Sprawdzanie odpowiedzi: warianty (a|b), części opcjonalne brace(s), adnotacje (AmE), literówki.
+function norm(s) {
+  return s.normalize('NFC').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”„]/g, '"')
+    .replace(/\s+/g, ' ').trim().replace(/[.!?,;:]+$/, '').trim();
+}
+/** Wszystkie poprawne formy z zapisu SuperMemo, np. "appal|appall (AmE)", "brace(s)". */
+function variants(correct) {
+  const out = new Set();
+  for (let v of correct.split('|')) {
+    v = v.replace(/\s*\((?:AmE|BrE|US|UK|informal|formal)\)\s*/gi, ' ').trim();
+    // nawiasy przyklejone do słowa: część opcjonalna, np. brace(s)
+    let forms = [v];
+    while (forms.some(f => /\w\(([^)\s]+)\)/.test(f)))
+      forms = forms.flatMap(f => { const m = f.match(/(\w)\(([^)\s]+)\)/); if (!m) return [f];
+        return [f.replace(m[0], m[1]), f.replace(m[0], m[1] + m[2])]; });
+    // osobne słowa w nawiasie też są opcjonalne, np. "(to go) off the beaten track"
+    while (forms.some(f => /\(([^)]+)\)/.test(f)))
+      forms = forms.flatMap(f => { const m = f.match(/\(([^)]+)\)/); if (!m) return [f];
+        return [f.replace(m[0], ' ').replace(/\s+/g, ' ').trim(), f.replace(m[0], m[1])]; });
+    forms.forEach(f => out.add(norm(f)));
+  }
+  return [...out].filter(Boolean);
+}
+// odległość Damerau-Levenshteina (z przestawieniem sąsiednich liter)
+function dist(a, b) {
+  const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9;
+  const d = Array.from({ length: m + 1 }, (_, i) => { const r = new Array(n + 1).fill(0); r[0] = i; return r; });
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    const c = a[i - 1] === b[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[m][n];
+}
+// --- oczywiste różnice, które nie są błędem
+// pisownia brytyjska i amerykańska
+const SPELL = { grey: 'gray', programme: 'program', programmes: 'programs', tyre: 'tire', tyres: 'tires', aluminium: 'aluminum', plough: 'plow',
+  mould: 'mold', moult: 'molt', defence: 'defense', offence: 'offense', licence: 'license', pretence: 'pretense', pyjamas: 'pajamas', cosy: 'cozy',
+  sceptic: 'skeptic', sceptical: 'skeptical', jewellery: 'jewelry', kerb: 'curb', cheque: 'check', storey: 'story', manoeuvre: 'maneuver',
+  draught: 'draft', enrol: 'enroll', fulfil: 'fulfill', instil: 'instill', skilful: 'skillful', wilful: 'willful', ageing: 'aging', judgement: 'judgment',
+  acknowledgement: 'acknowledgment', anaesthetic: 'anesthetic', encyclopaedia: 'encyclopedia', paediatric: 'pediatric', oestrogen: 'estrogen',
+  foetus: 'fetus', diarrhoea: 'diarrhea', haemorrhage: 'hemorrhage', gaol: 'jail', whisky: 'whiskey', doughnut: 'donut', axe: 'ax' };
+const ISE_STOP = new Set(['promise', 'exercise', 'precise', 'concise', 'paradise', 'expertise', 'enterprise', 'merchandise', 'compromise', 'surprise',
+  'comprise', 'despise', 'devise', 'revise', 'supervise', 'televise', 'otherwise', 'likewise', 'clockwise', 'franchise', 'chastise', 'disguise',
+  'premise', 'demise', 'treatise', 'advise', 'improvise', 'incise', 'excise', 'circumcise', 'reprise', 'surmise', 'apprise', 'arise', 'uprise']);
+const DOUBLE_L = /^(travel|cancel|label|model|signal|fuel|level|marvel|quarrel|counsel|dial|total|equal|channel|tunnel|jewel|duel|rival|pedal|shovel|snorkel|swivel|panel|libel|grovel|revel|cruel|initial|refuel)l(ed|ing|er|ers|est)$/;
+function spell(w) {
+  if (SPELL[w]) return SPELL[w];
+  if (DOUBLE_L.test(w)) return w.replace(DOUBLE_L, '$1$2');
+  if (w.length >= 6) {
+    w = w.replace(/our(s|ed|ing|ite|ites|able)?$/, 'or$1');
+    const m = w.match(/^(.+)is(e|es|ed|ing|ation|ations|er|ers)$/);
+    if (m && m[1].length >= 3 && !ISE_STOP.has(m[1] + 'ise')) w = m[1] + 'iz' + m[2];
+    w = w.replace(/ys(e|es|ed|ing)$/, 'yz$1').replace(/ogue(s)?$/, 'og$1');
+  }
+  if (w.length >= 5) w = w.replace(/([tb])re(s|d)?$/, '$1er$2');
+  return w;
+}
+const stripMarks = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l').normalize('NFC');
+// postać porównawcza: bez rodzajnika/„to” na początku, myślniki i spacje bez znaczenia, pisownia ujednolicona
+function base(s) { return s.replace(/[‐‑‒–—―−]/g, '-').replace(/^(?:to|a|an|the)\s+/, '').split(/[\s\-/]+/).filter(Boolean); }
+const canon = s => base(s).map(spell).join(' ');
+const join = s => s.replace(/ /g, '');
+const allow = len => len >= 10 ? 2 : len >= 4 ? 1 : 0;
+/** Literówki słowo po słowie: zwraca liczbę poprawek albo -1, jeśli to już nie literówka. */
+function typoEdits(x, v) {
+  const a = x.split(' '), b = v.split(' ');
+  if (a.length === b.length && a.length > 1) {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) { const d = dist(a[i], b[i]); if (d > allow(b[i].length)) return -1; sum += d; }
+    return sum <= 3 ? sum : -1;
+  }
+  const d = dist(join(x), join(v));
+  return d <= allow(join(v).length) ? d : -1;
+}
+/**
+ * Ocena wpisanej odpowiedzi.
+ * note: 'variant' (inna pisownia, np. brytyjska), 'spacing' (spacja/łącznik), 'diacritics' (bez polskich znaków)
+ * @returns {{verdict:'ok'|'typo'|'synonym'|'wrong'|'empty', best:string, note?:string}}
+ */
+function judge(input, correct, synonyms = []) {
+  const x = norm(input), all = variants(correct), best = all[0] || '';
+  if (!x) return { verdict: 'empty', best };
+  if (all.includes(x)) return { verdict: 'ok', best: x };
+  const cx = canon(x);
+  for (const v of all) {
+    const cv = canon(v);
+    if (join(cv) !== join(cx)) continue;
+    const bx = base(x), bv = base(v);
+    if (bx.join('') !== bv.join('')) return { verdict: 'ok', best: v, note: 'variant' };
+    return { verdict: 'ok', best: v, note: bx.join(' ') === bv.join(' ') ? undefined : 'spacing' };
+  }
+  for (const v of all) if (stripMarks(canon(v)) === stripMarks(cx) && stripMarks(v) !== v) return { verdict: 'typo', best: v, note: 'diacritics' };
+  let bd = 99, bv = best;
+  for (const v of all) { const d = typoEdits(cx, canon(v)); if (d >= 0 && d < bd) { bd = d; bv = v; } }
+  if (bd < 99) return { verdict: 'typo', best: bv };
+  if (synonyms.map(norm).includes(x)) return { verdict: 'synonym', best };
+  return { verdict: 'wrong', best };
+}
+/** Różnice litera po litrze do podświetlenia literówki: [{ch, ok}] wg poprawnej formy. */
+function diffMarks(input, target) {
+  const a = norm(input), b = target, m = a.length, n = b.length;
+  const d = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => i + j * 0 + (i ? 0 : j)));
+  for (let i = 0; i <= m; i++) d[i][0] = i;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  const out = []; let i = m, j = n;
+  while (j > 0) {
+    if (i > 0 && d[i][j] === d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) { out.push({ ch: b[j - 1], ok: a[i - 1] === b[j - 1] }); i--; j--; }
+    else if (d[i][j] === d[i][j - 1] + 1) { out.push({ ch: b[j - 1], ok: false }); j--; }
+    else i--;
+  }
+  return out.reverse();
+}
+
+return { norm, variants, dist, judge, diffMarks };
+})();
+// ---- sched.js
+const { retr, fromSm, grade, preview } = (() => {
+// Planowanie powtórek: FSRS-5 (domyślnie) i SM-2. Oceny: 1 = Nie wiem, 2 = Prawie, 3 = Wiem.
+const W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925,
+  1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
+const DECAY = -0.5, FACTOR = 19 / 81, MAXI = 36500;
+const clampD = d => Math.min(10, Math.max(1, d));
+const D0 = g => clampD(W[4] - Math.exp(W[5] * (g - 1)) + 1);
+const retr = (t, S) => Math.pow(1 + FACTOR * t / S, DECAY);
+const ivlFor = (S, r) => S / FACTOR * (Math.pow(r, 1 / DECAY) - 1);
+
+// niewielki rozrzut terminów, żeby powtórki nie zbijały się w jeden dzień (stały dla strony)
+function fuzz(i, seed) {
+  if (i < 3) return i;
+  const x = Math.sin(seed * 12.9898) * 43758.5453, f = x - Math.floor(x);
+  const span = Math.max(1, Math.round(i * 0.05));
+  return i + Math.round((f * 2 - 1) * span);
+}
+const dayInt = x => Math.min(MAXI, Math.max(1, Math.round(x)));
+
+/** Stan startowy z danych SuperMemo: odstęp, zapomnienia, liczba powtórek. */
+function fromSm(ivl, lapses, reps) {
+  return { S: Math.max(0.5, ivl), D: clampD(3 + 1.1 * lapses), ef: Math.max(1.3, 2.5 - 0.15 * lapses), n: ivl >= 6 ? 2 : 1 };
+}
+
+/**
+ * Następny stan strony po ocenie.
+ * rec: {s, due, last, i, S, D, ef, n, r, l, g}; zwraca nowy obiekt (rec bez zmian).
+ */
+function grade(rec, g, today, algo = 'fsrs', retention = 0.9, seed = 0) {
+  const isNew = !rec || !rec.s;
+  const o = { ...(rec || {}), s: 1, last: today, r: (rec?.r || 0) + 1, l: (rec?.l || 0) + (g === 1 && !isNew ? 1 : 0), g: ((rec?.g || '') + g).slice(-5) };
+  if (algo === 'sm2') {
+    const q = g === 1 ? 1 : g === 2 ? 3 : 4;
+    let ef = rec?.ef ?? 2.5, n = isNew ? 0 : (rec.n ?? 1), i;
+    if (q < 3) { n = 0; i = 1; } else { i = n === 0 ? 1 : n === 1 ? 6 : Math.round((rec.i || 1) * ef * (q === 3 ? 0.8 : 1)); n++; }
+    ef = Math.max(1.3, ef + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+    if (isNew) i = g === 3 ? 2 : 1;
+    o.ef = ef; o.n = n; o.i = dayInt(fuzz(i, seed));
+    // FSRS liczymy równolegle, żeby zmiana algorytmu nie gubiła historii
+    const f = fsrsStep(rec, g, today, isNew, retention); o.S = f.S; o.D = f.D;
+  } else {
+    const f = fsrsStep(rec, g, today, isNew, retention);
+    o.S = f.S; o.D = f.D; o.i = f.i;
+    const q = g === 1 ? 1 : g === 2 ? 3 : 4, ef = rec?.ef ?? 2.5;
+    o.ef = Math.max(1.3, ef + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)); o.n = g === 1 ? 0 : (rec?.n || 0) + 1;
+    o.i = dayInt(fuzz(o.i, seed));
+  }
+  o.due = today + o.i;
+  return o;
+}
+function fsrsStep(rec, g, today, isNew, ret) {
+  if (isNew || !rec.S) {
+    const S = W[g - 1], D = D0(g);
+    return { S, D, i: dayInt(ivlFor(S, ret)) };
+  }
+  const t = Math.max(0, today - (rec.last ?? today)), S = rec.S, D = rec.D ?? 5, R = retr(t, S);
+  const dD = -W[6] * (g - 3), D1 = D + dD * (10 - D) / 9, D2 = clampD(W[7] * D0(4) + (1 - W[7]) * D1);
+  let S2;
+  if (g === 1) S2 = Math.min(S, W[11] * Math.pow(D, -W[12]) * (Math.pow(S + 1, W[13]) - 1) * Math.exp(W[14] * (1 - R)));
+  else S2 = S * (Math.exp(W[8]) * (11 - D) * Math.pow(S, -W[9]) * (Math.exp(W[10] * (1 - R)) - 1) * (g === 2 ? W[15] : 1) + 1);
+  if (t === 0 && g > 1) S2 = Math.max(S2, S); // powtórka tego samego dnia nie skraca
+  let i = dayInt(ivlFor(S2, ret));
+  if (g === 1) i = Math.min(i, 2) || 1;
+  return { S: S2, D: D2, i };
+}
+/** Podgląd odstępów dla trzech przycisków (bez rozrzutu). */
+function preview(rec, today, algo, retention) {
+  const out = {};
+  for (const g of [1, 2, 3]) out[g] = grade(rec, g, today, algo, retention, 0).i;
+  if (out[2] > out[3]) out[2] = out[3];
+  if (out[3] <= out[2] && rec?.s) out[3] = out[2] + 1;
+  return out;
+}
+
+return { retr, fromSm, grade, preview };
+})();
+// ---- course.js
+const { unent, handleDir, fileListDir, findCourses, Course } = (() => {
+// Kursy SuperMemo UX: wyszukiwanie w folderze, warstwy (smpak -> smdif* -> override), spis treści.
+
+
+const pad5 = n => String(n).padStart(5, '0');
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unent = s => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) =>
+  e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e] ?? m);
+
+// --- adaptery folderów: File System Access (Chrome) i zwykła lista plików (inne przeglądarki)
+function handleDir(h) {
+  return {
+    name: h.name, handle: h,
+    async *list() { for await (const e of h.values()) yield { name: e.name, kind: e.kind }; },
+    async file(n) { return (await h.getFileHandle(n)).getFile(); },
+    async dir(n) { return handleDir(await h.getDirectoryHandle(n)); },
+  };
+}
+function fileListDir(files) {
+  const root = { kids: new Map(), files: new Map() };
+  for (const f of files) {
+    const parts = (f.webkitRelativePath || f.name).split('/'); let d = root;
+    for (const p of parts.slice(0, -1)) { if (!d.kids.has(p)) d.kids.set(p, { kids: new Map(), files: new Map() }); d = d.kids.get(p); }
+    d.files.set(parts.at(-1), f);
+  }
+  const wrap = (d, name) => ({
+    name,
+    async *list() { for (const k of d.kids.keys()) yield { name: k, kind: 'directory' }; for (const k of d.files.keys()) yield { name: k, kind: 'file' }; },
+    async file(n) { return d.files.get(n); },
+    async dir(n) { return wrap(d.kids.get(n), n); },
+  });
+  // folder wybrany przez użytkownika jest pierwszym członem ścieżek
+  return root.kids.size === 1 && !root.files.size ? wrap([...root.kids.values()][0], [...root.kids.keys()][0]) : wrap(root, '');
+}
+
+const archOrder = n => n === 'course.smpak' ? 0 : +(n.match(/smdif(\d*)$/)[1] || 1);
+
+/** Szuka folderów kursów (z course.smpak/smdif lub override/course.xml), do 4 poziomów w głąb. */
+async function findCourses(root, onProgress) {
+  const found = [];
+  async function rec(dir, path, depth) {
+    const ents = [];
+    for await (const e of dir.list()) ents.push(e);
+    const arch = ents.filter(e => e.kind === 'file' && /^course\.(smpak|smdif\d*)$/i.test(e.name)).map(e => e.name);
+    const ov = ents.find(e => e.kind === 'directory' && e.name.toLowerCase() === 'override');
+    if (arch.length || ov) {
+      found.push({ dir, path, archives: arch.sort((a, b) => archOrder(a.toLowerCase()) - archOrder(b.toLowerCase())), override: ov?.name });
+      onProgress?.(found.length);
+      return;
+    }
+    if (depth < 4) for (const e of ents)
+      if (e.kind === 'directory' && !/^[.$]/.test(e.name)) await rec(await dir.dir(e.name), path ? path + '/' + e.name : e.name, depth + 1);
+  }
+  await rec(root, '', 0);
+  return found;
+}
+
+/** Rozpakowuje wpis archiwum do strumienia bajtów. */
+function entryStream(e) {
+  const s = e.blob.slice(e.off, e.off + e.size).stream();
+  return e.packed ? s.pipeThrough(new DecompressionStream('deflate-raw')) : s;
+}
+
+class Course {
+  constructor(info) { this.info = info; this.layers = []; this.ov = new Map(); }
+
+  static async open(info) {
+    const c = new Course(info);
+    for (const a of info.archives) c.layers.push(await openArchive(await info.dir.file(a)));
+    if (info.override) {
+      const od = await info.dir.dir(info.override);
+      for await (const e of od.list()) if (e.kind === 'file') c.ov.set(e.name.toLowerCase(), e.name);
+      c.ovDir = od;
+    }
+    return c;
+  }
+  has(name) { name = name.toLowerCase(); return this.ov.has(name) || this.layers.some(l => l.has(name)); }
+  /** Plik kursu jako Blob (z najnowszej warstwy) albo null. */
+  async blob(name, type = '') {
+    name = name.toLowerCase();
+    if (this.ov.has(name)) return this.ovDir.file(this.ov.get(name));
+    for (let i = this.layers.length - 1; i >= 0; i--) {
+      const e = this.layers[i].get(name);
+      if (e) return e.packed ? new Response(entryStream(e)).blob().then(b => new Blob([b], { type })) : e.blob.slice(e.off, e.off + e.size, type);
+    }
+    return null;
+  }
+  async text(name) { const b = await this.blob(name); return b ? stripBom(await b.text()) : null; }
+
+  /** Szybki odczyt nagłówka course.xml (tytuł, guid) bez rozpakowywania całego pliku. */
+  async head() {
+    const name = 'course.xml';
+    let stream;
+    if (this.ov.has(name)) stream = (await this.ovDir.file(this.ov.get(name))).stream();
+    else for (let i = this.layers.length - 1; i >= 0 && !stream; i--) { const e = this.layers[i].get(name); if (e) stream = entryStream(e); }
+    if (!stream) return null;
+    const rd = stream.pipeThrough(new TextDecoderStream()).getReader(); let s = '';
+    while (s.length < 200000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
+    rd.cancel().catch(() => {});
+    const tag = t => { const m = s.match(new RegExp(`<${t}(?: [^>]*)?>([^<]*)</${t}>`)); return m ? unent(m[1]).trim() : ''; };
+    const desc = s.match(/<description lang="pl">([^<]*)</);
+    return { guid: tag('guid'), title: tag('title'), type: tag('type'), perDay: +tag('default-items-per-day') || 0,
+      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '' };
+  }
+
+  /** Pełny spis treści (parser strumieniowy elementów, szybki także dla 10 MB). */
+  async tree() {
+    if (this._tree) return this._tree;
+    const xml = await this.text('course.xml');
+    const root = { id: 0, kids: [], name: '' }, stack = [root], byId = new Map();
+    const re = /<element\s([^>]*?)(\/?)>|<\/element>/g; let m;
+    while ((m = re.exec(xml))) {
+      if (!m[1] && !m[2]) { if (stack.length > 1) stack.pop(); continue; }
+      const a = {}; for (const x of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[x[1]] = x[2];
+      const n = { id: +a.id, type: a.type, sub: +a.subtype || 0, name: unent(a.name || ''), kw: a.keywords ? unent(a.keywords) : '',
+        pos: a.partOfSpeech || '', dis: a.disabled === 'true', parent: stack.at(-1), kids: [] };
+      stack.at(-1).kids.push(n); byId.set(n.id, n);
+      if (!m[2]) stack.push(n);
+    }
+    // płaska lista ćwiczeń w kolejności kursu (do przechodzenia Dalej/Wstecz)
+    const order = []; (function walk(n) { for (const k of n.kids) { if (k.type === 'exercise') order.push(k); walk(k); } })(root);
+    order.forEach((n, i) => n.ix = i);
+    return (this._tree = { root, byId, order });
+  }
+
+  item(id) { return this.text(`item${pad5(id)}.xml`); }
+  /** Nagranie strony: litera q (pytanie) / a (odpowiedź). */
+  async media(id, letter, exts = ['mp3', 'media', 'wav', 'ogg']) {
+    for (const x of exts) { const n = `media/${pad5(id)}${letter}.${x}`; if (this.has(n)) return this.blob(n, x === 'wav' ? 'audio/wav' : x === 'ogg' ? 'audio/ogg' : 'audio/mpeg'); }
+    return null;
+  }
+  async image(id, letter) {
+    for (const x of ['png', 'jpg', 'gif']) { const n = `media/${pad5(id)}${letter}.${x}`; if (this.has(n)) return this.blob(n, 'image/' + (x === 'jpg' ? 'jpeg' : x)); }
+    return null;
+  }
+}
+const stripBom = s => s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
+
+return { unent, handleDir, fileListDir, findCourses, Course };
+})();
+// ---- henry.js
+const { findHenry, HenryCourse, readHenryProgress } = (() => {
+// Profesor Henry (Edgard): 6.0 Słownictwo i 5.0 Idioms & Phrasal Verbs.
+// Czyta bazy i postępy z folderu programu, udostępnia je jak kurs (ten sam interfejs co Course).
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cp1250 = new TextDecoder('windows-1250');
+const DELPHI = 25569; // dzień 1970-01-01 w kalendarzu Delphi (TDateTime)
+
+// 6.0: UTF-16LE, każdy znak przesunięty o 5
+function dec6(buf) {
+  const s = new TextDecoder('utf-16le').decode(new Uint8Array(buf, 2));
+  let o = ''; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); o += c >= 37 ? String.fromCharCode(c - 5) : s[i]; } return o;
+}
+// 5.0: od bajtu 11 pary bajtów (+0x14, +0x31) nad tekstem cp1250; starszy bajt 0x30 oznacza,
+// że następny znak zapisano bez przesunięcia (tak program koduje litery od 0xEC, np. ó, ń)
+function dec5(buf) {
+  const b = new Uint8Array(buf), out = new Uint8Array(Math.max(0, (b.length - 11) >> 1)); let raw = false, k = 0;
+  for (let i = 11; i + 1 < b.length; i += 2) {
+    const lo = b[i], hi = b[i + 1];
+    if (hi === 0x30) { out[k++] = (lo - 0x14) & 0xff; raw = true; }
+    else if (raw) { out[k++] = lo; raw = false; }
+    else out[k++] = (lo - 0x14) & 0xff;
+  }
+  return cp1250.decode(out.subarray(0, k));
+}
+const utf16 = buf => { const b = new Uint8Array(buf); return b[0] === 0xff && b[1] === 0xfe ? new TextDecoder('utf-16le').decode(b.subarray(2)) : cp1250.decode(b); };
+
+/** Rekordy "kat id typ treść=pola=..." z tekstu bazy. */
+function records(text) {
+  const out = [], re = /(\d\d) (\d{6}) (\d\d) ([^]*?)(?=\r?\n?\d\d \d{6} \d\d |$)/g; let m;
+  while ((m = re.exec(text))) {
+    let body = m[4]; const k = body.lastIndexOf('='); if (k < 0) continue; body = body.slice(0, k + 1);
+    out.push({ cat: +m[1], id: +m[2], type: m[3], f: body.split('=').map(s => s.trim()) });
+  }
+  return out;
+}
+const AUDIO = /^\d{5}$/;
+function item(r, kind, own) {
+  const f = r.f, key = r.id % 100000;
+  if (kind === 'z') {
+    const m = f[0].match(/^(.*?)<([^>]+)>(.*)$/);
+    if (!m) return null;
+    return { key, cat: r.cat, kind: 'z', before: m[1], gap: m[2], after: m[3], gapPl: f[1] || '', pl: f[2] || '', distract: (f[7] || '').trim(), audio: f.find(x => AUDIO.test(x)) || '' };
+  }
+  if (!f[0] || !f[1]) return null;
+  const extra = f.slice(2).filter(x => x && !AUDIO.test(x) && !/^(n|qs|z|0+)$/.test(x));
+  return { key, cat: r.cat, kind: 'w', en: f[0], pl: f[1], note: extra.join(' · '), audio: f.find(x => AUDIO.test(x)) || '', own };
+}
+
+async function readText(dir, path) {
+  let d = dir; const parts = path.split('/');
+  for (const p of parts.slice(0, -1)) d = await d.dir(p);
+  return (await d.file(parts.at(-1))).arrayBuffer();
+}
+async function exists(dir, name) { for await (const e of dir.list()) if (e.name.toLowerCase() === name.toLowerCase()) return e; return null; }
+
+/** Rozpoznaje folder Henry'ego. Zwraca listę baz (każda baza = osobny kurs) albo []. */
+async function findHenry(root) {
+  const ents = []; for await (const e of root.list()) ents.push(e);
+  const db = ents.find(e => e.kind === 'directory' && e.name.toLowerCase() === 'db');
+  if (!db) return [];
+  const dbDir = await root.dir(db.name), bases = [];
+  for await (const e of dbDir.list()) {
+    if (e.kind !== 'directory') continue;
+    const bd = await dbDir.dir(e.name), names = []; for await (const x of bd.list()) if (x.kind === 'file') names.push(x.name);
+    const v6 = names.filter(n => /^b_(sb|zd)_u\d\.txtde$/i.test(n)), v5 = names.filter(n => /^b_sb_50[sz]\.txt$/i.test(n));
+    if (v6.length || v5.length) bases.push({ root, base: e.name, dir: bd, files: v6.length ? v6 : v5, version: v6.length ? 6 : 5, names });
+  }
+  return bases;
+}
+
+const TITLES = { eng60_12: 'Profesor Henry: Słownictwo 1 i 2', eng60_34: 'Profesor Henry: Słownictwo 1–4', phv_id: 'Profesor Henry: Idioms i Phrasal Verbs' };
+
+class HenryCourse {
+  constructor(info) { this.info = info; this.items = new Map(); this.henry = true; }
+  static async open(info) {
+    const c = new HenryCourse(info), { dir, version, files, names } = info;
+    const dec = version === 6 ? dec6 : dec5;
+    for (const f of files.sort()) {
+      const kind = /zd|50z/i.test(f) ? 'z' : 'w';
+      for (const r of records(dec(await (await dir.file(f)).arrayBuffer()))) { const it = item(r, kind, false); if (it && !c.items.has(it.key)) c.items.set(it.key, it); }
+    }
+    // własne słówka użytkownika (zwykły tekst)
+    const usr = names.find(n => /^sbusr(_u)?\.txt$/i.test(n) && n !== 'sbusr.txt') || names.find(n => /^sbusr\.txt$/i.test(n));
+    for (const n of names.filter(n => /^sbusr(_u)?\.txt$/i.test(n))) {
+      const t = utf16(await (await dir.file(n)).arrayBuffer());
+      for (const r of records(t)) { const it = item(r, 'w', true); if (it) c.items.set(it.key, it); }
+    }
+    // kategorie
+    c.cats = new Map();
+    const gt = names.find(n => /^gt_s\.txt$/i.test(n));
+    if (gt) for (const line of cp1250.decode(await (await dir.file(gt)).arrayBuffer()).split(/\r?\n/)) {
+      const p = line.split('='); if (p.length > 3 && /^\d+$/.test(p[0].trim())) c.cats.set(+p[0], (p[3] || p[2]).trim() || p[2].trim());
+    }
+    // tytuł
+    let title = TITLES[info.base.toLowerCase()];
+    const ps = names.find(n => /^prof_s\.txt$/i.test(n));
+    if (!title && ps) title = cp1250.decode(await (await dir.file(ps)).arrayBuffer()).split(/\r?\n/)[0].trim();
+    c.guid = ('henry:' + info.base).toLowerCase();
+    c.meta = { guid: c.guid, title: title || 'Profesor Henry: ' + info.base, type: 'henry', perDay: 10 };
+    // nagrania słówek (6.0): bsslow*/D_xx/dd_xxx/NNNNN.ogg
+    for await (const e of info.root.list()) if (e.kind === 'directory' && /^bsslow/i.test(e.name)) { c.audioDir = await info.root.dir(e.name); break; }
+    return c;
+  }
+  has(name) { const m = /^item(\d+)\.xml$/i.exec(name); return !!m && this.items.has(+m[1]); }
+  async head() { return this.meta; }
+  async tree() {
+    if (this._tree) return this._tree;
+    const root = { id: 0, kids: [], name: '' }, byId = new Map(), groups = new Map();
+    const catName = k => this.cats.get(k) || (k === 99 ? 'Moje słówka' : 'Kategoria ' + k);
+    for (const it of this.items.values()) {
+      const gk = it.own ? 99 : it.cat;
+      if (!groups.has(gk)) groups.set(gk, { w: [], z: [] });
+      groups.get(gk)[it.kind].push(it);
+    }
+    let gid = -1;
+    const keys = [...groups.keys()].sort((a, b) => (a === 99) - (b === 99) || catName(a).localeCompare(catName(b), 'pl'));
+    for (const k of keys) {
+      const g = groups.get(k), cat = { id: gid--, type: 'pres', sub: 0, name: catName(k), kids: [], parent: root };
+      root.kids.push(cat);
+      for (const [kind, label] of [['w', 'Słówka'], ['z', 'Zdania']]) {
+        if (!g[kind].length) continue;
+        const sec = { id: gid--, type: 'pres', sub: 0, name: label, kids: [], parent: cat };
+        cat.kids.push(sec);
+        for (const it of g[kind]) {
+          const n = { id: it.key, type: 'exercise', sub: 0, name: kind === 'w' ? it.en : it.gap, kw: kind === 'w' ? it.en : it.gap, pos: '', parent: sec, kids: [] };
+          sec.kids.push(n); byId.set(n.id, n);
+        }
+      }
+    }
+    const order = []; (function walk(n) { for (const k of n.kids) { if (k.type === 'exercise') order.push(k); walk(k); } })(root);
+    order.forEach((n, i) => n.ix = i);
+    return (this._tree = { root, byId, order });
+  }
+  /** Strona w formacie SuperMemo (XML), żeby korzystać z tego samego wyświetlania i sprawdzania. */
+  async item(id) {
+    const it = this.items.get(+id); if (!it) return null;
+    const cat = this.cats.get(it.cat) || '';
+    const audio = !!(it.audio && this.audioDir);
+    if (it.kind === 'w') {
+      return `<item><lesson-title>${esc(it.own ? 'Moje słówka' : cat)}</lesson-title><chapter-title>Słówka</chapter-title>
+<question-title><text><sentence>Przetłumacz na angielski.</sentence></text></question-title>
+<question><p><strong>${esc(it.pl)}</strong></p><br/><spellpad correct="${esc(it.en.replace(/\s*\/\s*/g, '|'))}"></spellpad></question>
+<answer><p><strong>${esc(it.en)}</strong> = ${esc(it.pl)}</p>${it.note ? `<br/><small>Uwagi:</small><br/><p class="ex">${esc(it.note)}</p>` : ''}</answer>
+<question-audio>false</question-audio><answer-audio>${audio}</answer-audio></item>`;
+    }
+    return `<item><lesson-title>${esc(cat)}</lesson-title><chapter-title>Zdania</chapter-title>
+<question-title><text><sentence>Uzupełnij zdanie.</sentence><translation lang="pl">Brakujące słowo po polsku: ${esc(it.gapPl)}</translation></text></question-title>
+<question><p>${esc(it.before)}<spellpad correct="${esc(it.gap)}"></spellpad>${esc(it.after)}</p></question>
+<answer><p>${esc(it.before)}<strong>${esc(it.gap)}</strong>${esc(it.after)}</p>${it.pl ? `<p class="ex">${esc(it.pl)}</p>` : ''}</answer>
+<question-audio>false</question-audio><answer-audio>${audio}</answer-audio></item>`;
+  }
+  async media(id, letter) {
+    const it = this.items.get(+id); if (letter !== 'a' || !it?.audio || !this.audioDir) return null;
+    const n = +it.audio, d1 = 'D_' + String(Math.floor(n / 1000)).padStart(2, '0'), d2 = 'dd_' + String(Math.floor(n / 100)).padStart(3, '0');
+    try { const f = await (await (await this.audioDir.dir(d1)).dir(d2)).file(it.audio + '.ogg'); return f ? new Blob([f], { type: 'audio/ogg' }) : null; } catch { return null; }
+  }
+  async image() { return null; }
+}
+
+/**
+ * Postępy Henry'ego dla bazy: szuka w folderach profili najnowszego pliku <baza>.p.
+ * Rekord 6.0: 72 bajty (id, pusto, daty od 8), 5.0: 64 bajty (daty od 4).
+ * Daty: pierwsza nauka, ostatnia powtórka; dalej: powtórki, odstęp (dni), poprzedni odstęp, łatwość.
+ */
+async function readHenryProgress(info) {
+  const want = info.base.toLowerCase() + '.p'; let best = null;
+  for await (const e of info.root.list()) {
+    if (e.kind !== 'directory' || /^(db|bsslow|gfx|htm|but|lang|cw_|prezentacja|oldversion|backup)/i.test(e.name)) continue;
+    const pd = await info.root.dir(e.name);
+    for await (const x of pd.list()) if (x.kind === 'file' && x.name.toLowerCase() === want) {
+      const f = await pd.file(x.name); if (!best || f.lastModified > best.file.lastModified) best = { file: f, profile: e.name };
+    }
+  }
+  if (!best) return null;
+  const buf = await best.file.arrayBuffer(), dv = new DataView(buf);
+  const size = info.version === 6 ? 72 : 64, off = info.version === 6 ? 8 : 4, recs = [];
+  for (let p = 0; p + size <= buf.byteLength; p += size) {
+    // 6.0: bajty 48–53 równe 2 = słowo oznaczone jako znane/pominięte (Henry go nie powtarza)
+    let known = false;
+    if (info.version === 6) { known = true; for (let k = 48; k < 54; k++) if (dv.getUint8(p + k) !== 2) { known = false; break; } }
+    recs.push({ known, key: dv.getInt32(p, true) % 100000, first: Math.round(dv.getFloat64(p + off, true)) - DELPHI, last: Math.round(dv.getFloat64(p + off + 8, true)) - DELPHI,
+      reps: dv.getInt32(p + off + 16, true), ivl: dv.getInt32(p + off + 20, true), prev: dv.getInt32(p + off + 24, true),
+      ef: dv.getFloat64(info.version === 6 ? p + 40 : p + 32, true) });
+  }
+  return { profile: best.profile, saved: best.file.lastModified, recs };
+}
+
+return { findHenry, HenryCourse, readHenryProgress };
+})();
+// ---- render.js
+const { renderItem } = (() => {
+// Zamiana strony kursu (XML SuperMemo) na interaktywny widok i sprawdzanie odpowiedzi.
+
+
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const kids = n => [...n.childNodes];
+const ln = n => n.localName;
+const isBlank = n => !n || !n.textContent.replace(/\s| /g, '');
+
+function tidy(box) {
+  const blankText = n => n.nodeType === 3 && !n.data.trim();
+  const isBr = n => n.nodeType === 1 && n.tagName === 'BR';
+  const emptyEl = n => n.nodeType === 1 && /^(SPAN|P|DIV|STRONG|EM)$/.test(n.tagName) && !n.textContent.trim() && !n.querySelector('input,button,img,ol');
+  for (const el of [box, ...box.querySelectorAll('span,p,div,strong,em')]) {
+    let run = [];
+    const flush = () => { if (run.length > 1) { const g = document.createElement('span'); g.className = 'gap'; run[0].replaceWith(g); run.slice(1).forEach(x => x.remove()); } run = []; };
+    for (const n of [...el.childNodes]) { if (isBr(n)) run.push(n); else if (!blankText(n)) flush(); }
+    flush();
+  }
+  for (const end of ['firstChild', 'lastChild']) {
+    let n = box[end];
+    while (n && (blankText(n) || isBr(n) || emptyEl(n) || (n.nodeType === 1 && n.className === 'gap'))) { const nx = end === 'firstChild' ? n.nextSibling : n.previousSibling; n.remove(); n = nx; }
+  }
+}
+
+// prosty generator liczb (stałe tasowanie dla danej strony)
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function shuffle(a, r) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/**
+ * @param {string} xml treść itemXXXXX.xml
+ * @param {{id:number, image:(letter:string)=>Promise<string|null>}} ctx
+ */
+function renderItem(xml, ctx) {
+  const doc = new DOMParser().parseFromString(xml.replace(/^﻿/, ''), 'text/xml');
+  const item = doc.documentElement;
+  const part = name => kids(item).find(n => ln(n) === name);
+  const r = rng(ctx.id * 2654435761 + (ctx.day || 0));
+  const controls = [];
+
+  function inline(node, out, mode) {
+    for (const n of kids(node)) {
+      if (n.nodeType === 3) { out.append(n.data.replace(/\s*\n\s*/g, ' ')); continue; }
+      if (n.nodeType !== 1) continue;
+      const t = ln(n);
+      switch (t) {
+        case 'br': out.append(h('br')); break;
+        case 'strong': case 'b': case 'em': case 'i': case 'u': case 'sub': case 'sup': case 'small': {
+          const e = h(t === 'b' ? 'strong' : t === 'i' ? 'em' : t); inline(n, e, mode); out.append(e); break; }
+        case 'p': { const e = h('p', n.getAttribute('class') === 'ex' ? 'ex' : ''); inline(n, e, mode); out.append(e); break; }
+        case 'div': { const e = h('div'); inline(n, e, mode); out.append(e); break; }
+        case 'span': { const st = (n.getAttribute('style') || '').toLowerCase();
+          const e = h(/bold/.test(st) ? 'strong' : /italic/.test(st) ? 'em' : 'span'); inline(n, e, mode); out.append(e); break; }
+        case 'a': { const e = h('span'); inline(n, e, mode); out.append(e); break; }
+        case 'text': renderText(n, out, mode); break;
+        case 'spellpad': out.append(spellpad(n)); break;
+        case 'droplist': out.append(droplist(n)); break;
+        case 'radio': out.append(radio(n)); break;
+        case 'ordering-list': out.append(ordering(n)); break;
+        case 'gfx': out.append(gfx(n)); break;
+        default: inline(n, out, mode);
+      }
+    }
+  }
+  function renderText(n, out, mode) {
+    const s = kids(n).find(k => ln(k) === 'sentence');
+    const tr = kids(n).filter(k => ln(k) === 'translation');
+    const pl = tr.find(k => k.getAttribute('lang') === 'pl') || tr.find(k => !k.getAttribute('lang'));
+    if (s && !isBlank(s)) { const e = h('span', 'tx'); inline(s, e, mode); out.append(e); }
+    if (pl && !isBlank(pl)) { const e = h('span', 'pl'); e.lang = 'pl'; inline(pl, e, mode); out.append(e); }
+  }
+  function spellpad(n) {
+    const correct = n.getAttribute('correct') || '', hint = n.textContent || '';
+    const wrap = h('span', 'slot type'), inp = h('input');
+    inp.type = 'text'; inp.value = hint; inp.autocomplete = 'off'; inp.spellcheck = false;
+    inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('aria-label', 'Twoja odpowiedź');
+    const len = Math.max(4, ...correct.split('|').map(v => v.replace(/\s*\([^)]*\)/g, '').length)) + 1;
+    wrap.style.setProperty('--n', len);
+    wrap.append(inp);
+    controls.push({ kind: 'type', el: wrap, inp, correct, hint,
+      value: () => inp.value, empty: () => norm(inp.value) === norm(hint) });
+    return wrap;
+  }
+  function options(n) {
+    return kids(n).filter(k => ln(k) === 'option').map(o => ({ node: o, text: o.textContent.trim(), ok: o.getAttribute('correct') === 'true' }));
+  }
+  function droplist(n) {
+    const opts = shuffle(options(n), r);
+    const slot = h('button', 'slot pick'); slot.type = 'button'; slot.textContent = '   ';
+    slot.setAttribute('aria-label', 'Wybierz słowo');
+    const c = { kind: 'pick', el: slot, opts, chosen: -1, value: () => c.chosen >= 0 ? opts[c.chosen].text : '', empty: () => c.chosen < 0 };
+    c.choose = i => { c.chosen = i; slot.textContent = opts[i].text; slot.classList.add('filled'); c.tray?.querySelectorAll('.chip').forEach((b, j) => b.setAttribute('aria-pressed', j === i)); };
+    slot.onclick = () => c.tray?.querySelector('.chip')?.focus();
+    controls.push(c);
+    return slot;
+  }
+  function radio(n) {
+    const opts = shuffle(options(n), r);
+    const list = h('ol', 'choices');
+    const c = { kind: 'radio', el: list, opts, chosen: -1, value: () => c.chosen >= 0 ? opts[c.chosen].text : '', empty: () => c.chosen < 0 };
+    c.btns = opts.map((o, i) => {
+      const li = h('li'), b = h('button', 'choice'); b.type = 'button';
+      b.append(h('kbd', '', String(i + 1)), h('span', '', o.text));
+      b.onclick = () => c.choose(i); li.append(b); list.append(li); return b;
+    });
+    c.choose = i => { if (c.locked) return; c.chosen = i; c.btns.forEach((b, j) => b.setAttribute('aria-pressed', j === i)); };
+    controls.push(c);
+    return list;
+  }
+  function ordering(n) {
+    const letters = options(n).map(o => o.text);
+    const target = letters.join('');
+    const order = shuffle(letters.map((t, i) => ({ t, i })), r);
+    const slot = h('span', 'slot build'); slot.style.setProperty('--n', target.length + 1);
+    const tiles = h('div', 'tiles');
+    const c = { kind: 'order', el: slot, target, picked: [], value: () => c.picked.map(p => p.t).join(''), empty: () => !c.picked.length };
+    const draw = () => { slot.textContent = c.value() || ' '; c.btns.forEach(b => b.disabled = c.locked || c.picked.includes(b._o)); };
+    c.btns = order.map(o => { const b = h('button', 'tile', o.t); b.type = 'button'; b._o = o; b.onclick = () => { c.picked.push(o); draw(); }; tiles.append(b); return b; });
+    c.pop = () => { c.picked.pop(); draw(); };
+    c.key = ch => { const b = c.btns.find(b => !b.disabled && b._o.t.toLowerCase() === ch.toLowerCase()); if (b) { b.click(); return true; } return false; };
+    slot.onclick = () => { if (!c.locked) c.pop(); };
+    c.draw = draw; controls.push(c); c.tiles = tiles;
+    const f = document.createDocumentFragment(); f.append(slot, tiles); draw(); return f;
+  }
+  function gfx(n) {
+    const img = h('img', 'gfx'); img.alt = ''; img.decoding = 'async';
+    if (n.getAttribute('float') === 'right') img.classList.add('right');
+    ctx.image?.(n.getAttribute('file') || '').then(u => { if (u) img.src = u; else img.remove(); });
+    return img;
+  }
+
+  // --- części strony
+  const title = (name) => { const p = part(name); if (!p || isBlank(p)) return null; const e = h('span'); inline(p, e, 'title'); return e; };
+  const question = h('div', 'q');
+  const qn = part('question'); if (qn) inline(qn, question, 'q');
+  const answer = h('div', 'a');
+  const an = part('answer'); if (an && !isBlank(an)) inline(an, answer, 'a');
+  const instruction = h('div', 'instr'); const qt = part('question-title'); if (qt) inline(qt, instruction, 'title');
+
+  // porządkowanie odstępów: bez pustych linii na początku/końcu, seria <br> = jeden odstęp
+  for (const box of [question, answer, instruction]) tidy(box);
+
+  // tacka z opcjami dla list rozwijanych (pod pytaniem)
+  const trays = [];
+  for (const c of controls.filter(c => c.kind === 'pick')) {
+    const tray = h('div', 'tray'); tray.setAttribute('role', 'group'); tray.setAttribute('aria-label', 'Do wyboru');
+    c.opts.forEach((o, i) => { const b = h('button', 'chip'); b.type = 'button'; b.append(h('kbd', '', String(i + 1)), h('span', '', o.text)); b.onclick = () => { if (!c.locked) c.choose(i); }; tray.append(b); });
+    c.tray = tray; trays.push(tray);
+  }
+  for (const c of controls.filter(c => c.kind === 'order')) trays.push(c.tiles);
+
+  // synonimy podane w podpowiedzi (do rozpoznania „to synonim”)
+  const syn = []; const lab = [...question.querySelectorAll('small')].find(s => /synonym/i.test(s.textContent));
+  if (lab) { let e = lab.nextElementSibling; while (e && e.tagName === 'BR') e = e.nextElementSibling; if (e?.classList.contains('ex')) syn.push(...e.textContent.split(/[,;]\s*/)); }
+
+  const was = t => { const e = h('s', 'was', t); e.setAttribute('aria-label', 'Twoja odpowiedź: ' + t); return e; };
+  function check() {
+    const notes = [];
+    const res = controls.map(c => {
+      c.locked = true;
+      if (c.kind === 'type') {
+        const j = judge(c.inp.value, c.correct, syn); c.inp.readOnly = true;
+        if (j.verdict === 'typo' && ctx.typo === 'zle') j.verdict = 'wrong';
+        if (j.note) notes.push(j.note);
+        c.el.classList.add(j.verdict === 'ok' ? 'ok' : j.verdict === 'typo' ? 'typo' : 'bad');
+        if (j.verdict === 'ok' && j.note === 'variant') c.el.append(Object.assign(h('span', 'alt'), { textContent: 'w kursie: ' + j.best }));
+        if (j.verdict !== 'ok') {
+          const fix = h('span', 'fix');
+          if (j.verdict === 'typo') for (const m of diffMarks(c.inp.value, j.best)) fix.append(m.ok ? m.ch : Object.assign(h('mark'), { textContent: m.ch }));
+          else fix.textContent = c.correct.split('|')[0].replace(/\s*\((AmE|BrE)\)/, '');
+          c.el.append(fix);
+        }
+        return j.verdict === 'empty' ? 'wrong' : j.verdict;
+      }
+      if (c.kind === 'pick' || c.kind === 'radio') {
+        const good = c.opts.findIndex(o => o.ok), ok = c.chosen === good;
+        if (c.kind === 'pick') { c.el.classList.add(ok ? 'ok' : 'bad'); if (!ok) { if (c.chosen >= 0) c.el.before(was(c.opts[c.chosen].text)); c.el.textContent = c.opts[good].text; }
+          c.tray.querySelectorAll('.chip').forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === good); b.classList.toggle('wrong', j === c.chosen && !ok); }); }
+        else c.btns.forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === good); b.classList.toggle('wrong', j === c.chosen && !ok); });
+        return ok ? 'ok' : 'wrong';
+      }
+      if (c.kind === 'order') {
+        const ok = norm(c.value()) === norm(c.target); c.el.classList.add(ok ? 'ok' : 'bad'); c.draw();
+        if (!ok) { if (c.value()) c.el.before(was(c.value())); c.el.textContent = c.target; }
+        return ok ? 'ok' : 'wrong';
+      }
+    });
+    const overall = !res.length ? 'self' : res.every(v => v === 'ok') ? 'ok' : res.some(v => v === 'wrong') ? 'wrong' : res.includes('synonym') ? 'synonym' : 'typo';
+    return { verdict: overall, notes };
+  }
+
+  return {
+    lesson: title('lesson-title'), chapter: title('chapter-title'), instruction,
+    question, answer, trays, controls, check,
+    bg: +(part('gfx-1')?.getAttribute('id') || 0),
+    qAudio: part('question-audio')?.textContent === 'true', aAudio: part('answer-audio')?.textContent === 'true',
+  };
+}
+
+return { renderItem };
+})();
+// ---- smdb.js
+const { todayNum, dayDate, rtfText, readSmDb } = (() => {
+// Odczyt bazy SuperMemo UX (Repetitions.dat): postępy i notatki wg kursu (guid).
+
+
+const todayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+const dayDate = n => new Date(n * 864e5).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Notatka RTF -> zwykły tekst (akapity zachowane). */
+function rtfText(rtf) {
+  if (!rtf || !rtf.startsWith('{\\rtf')) return rtf || '';
+  const bytes = []; let out = '', depth = 0, skip = -1, uc = 1;
+  const flush = () => { if (bytes.length) { out += new TextDecoder('windows-1250').decode(new Uint8Array(bytes)); bytes.length = 0; } };
+  for (let i = 0; i < rtf.length; i++) {
+    const c = rtf[i];
+    if (c === '{') { depth++; continue; }
+    if (c === '}') { if (depth === skip) skip = -1; depth--; continue; }
+    if (c === '\\') {
+      const n = rtf[i + 1];
+      if (n === "'") { if (skip < 0) bytes.push(parseInt(rtf.substr(i + 2, 2), 16)); i += 3; continue; }
+      if (n === '\\' || n === '{' || n === '}') { if (skip < 0) { flush(); out += n; } i++; continue; }
+      const m = /^([a-z]+)(-?\d+)? ?/.exec(rtf.slice(i + 1, i + 40)) || ['', '', ''];
+      if (!m[0]) { i++; continue; }
+      const w = m[1]; i += m[0].length;
+      if (/^(fonttbl|colortbl|stylesheet|info|pict|object|\*)$/.test(w)) skip = depth;
+      if (skip < 0) { flush(); if (w === 'par' || w === 'line') out += '\n'; else if (w === 'tab') out += '\t'; else if (w === 'u') { out += String.fromCharCode((+m[2] + 65536) % 65536); i += uc; } }
+      if (w === 'uc') uc = +m[2];
+      continue;
+    }
+    if (c === '\r' || c === '\n') continue;
+    if (skip < 0) { flush(); out += c; }
+  }
+  flush();
+  return out.replace(/\n+$/, '').trim();
+}
+
+// oceny SuperMemo (0/3/5 w półbajtach, najnowsza najniżej) -> napis 1/2/3 od najstarszej
+function smGrades(v) {
+  let out = '', x = v || 0;
+  for (let k = 0; k < 5 && x; k++, x = Math.floor(x / 16)) { const n = x % 16; out = (n >= 5 ? '3' : n >= 3 ? '2' : '1') + out; }
+  return out;
+}
+/**
+ * Wczytuje bazę i zwraca Map guid -> {id, title, perDay, pages: Map(page -> stan), notes: Map(page -> tekst), stats}.
+ * Stan strony: s=status (0 nowa, 1 w nauce, 2 do utrwalenia, 3 trwale pamiętam), n=następna powtórka, i=odstęp, l=zapomnienia.
+ */
+function readSmDb(buf) {
+  const db = openSqlite(buf), today = todayNum(), out = new Map(), byId = new Map();
+  for (const c of db.rows('Courses')) {
+    const o = { id: c.Id, guid: String(c.Guid).toLowerCase(), title: c.Title, perDay: c.ItemsPerDay, path: c.Path, pages: new Map(), notes: new Map(),
+      subtypes: null, total: 0, hist: {}, stats: { learning: 0, due: 0, known: 0, notes: 0 } };
+    out.set(o.guid, o); byId.set(o.id, o);
+  }
+  for (const r of db.rows('Subtypes')) { const o = byId.get(r.CourseId); if (!o) continue; (o.subtypes ||= new Set()); if (r.Enabled) o.subtypes.add(r.Id); }
+  for (const r of db.rows('Items')) {
+    const o = byId.get(r.CourseId); if (!o || r.Type !== 0) continue;
+    if (!r.Disabled && (!o.subtypes || o.subtypes.has(r.Subtype))) o.total++;
+    const st = { s: r.Status, n: r.NextRepetition, i: r.NewInterval, l: r.Lapses, r: r.Repetitions, d: r.Disabled, last: r.LastRepetition, sub: r.Subtype, g: smGrades(r.Grades) };
+    o.pages.set(r.PageNum, st);
+    if (r.Disabled) continue;
+    if (r.Status === 3) o.stats.known++;
+    else if (r.Status === 1 || r.Status === 2) { o.stats.learning++; if (r.NextRepetition <= today) o.stats.due++; }
+  }
+  // dzienne statystyki: SuperMemo zapisuje powtórki dnia (RepsLeft) i narastającą liczbę przerobionych stron
+  const ls = db.rows('LearnStats').sort((a, b) => a.CourseId - b.CourseId || a.Day - b.Day); let prev = null;
+  for (const r of ls) {
+    const o = byId.get(r.CourseId); if (!o) continue;
+    const nw = prev && prev.CourseId === r.CourseId ? Math.max(0, r.AllPagesDone - prev.AllPagesDone) : 0; prev = r;
+    const rv = r.RepsDone || r.RepsLeft || 0;
+    if (rv || nw) o.hist[r.Day] = { r: rv, n: nw, l: r.Lapses || 0 };
+  }
+  for (const r of db.rows('Notes')) { const o = byId.get(r.CourseId); if (o) { const t = rtfText(r.Text); if (t) { o.notes.set(r.PageNum, t); o.stats.notes++; } } }
+  return out;
+}
+
+return { todayNum, dayDate, rtfText, readSmDb };
+})();
+// ---- store.js
+const { kvGet, kvSet, kvDel, pref, permitted } = (() => {
+// Pamięć ustawień: uchwyty do folderu kursów i pliku bazy (IndexedDB) + drobne preferencje (localStorage).
+const DB = 'rytm', ST = 'kv';
+function idb() {
+  return new Promise((ok, err) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error); });
+}
+async function kvGet(k) { try { const d = await idb(); return await new Promise(ok => { const r = d.transaction(ST).objectStore(ST).get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); } catch { return undefined; } }
+async function kvSet(k, v) { try { const d = await idb(); await new Promise(ok => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).put(v, k); t.oncomplete = ok; t.onerror = ok; }); } catch {} }
+async function kvDel(k) { try { const d = await idb(); await new Promise(ok => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).delete(k); t.oncomplete = ok; t.onerror = ok; }); } catch {} }
+const pref = {
+  get(k, d) { try { const v = localStorage.getItem('rytm.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('rytm.' + k, JSON.stringify(v)); } catch {} },
+};
+/** Sprawdza/prosi o dostęp do zapamiętanego uchwytu. ask=true tylko po kliknięciu użytkownika. */
+async function permitted(handle, ask, mode = 'read') {
+  if (!handle?.queryPermission) return false;
+  const o = { mode };
+  if ((await handle.queryPermission(o)) === 'granted') return true;
+  return ask ? (await handle.requestPermission(o)) === 'granted' : false;
+}
+
+return { kvGet, kvSet, kvDel, pref, permitted };
+})();
+// ---- progress.js
+const { CourseProgress, FILE, Progress } = (() => {
+// Postępy nauki: stan stron, plan dnia, utrwalenia, zapis (IndexedDB + pliki w wybranym folderze).
+
+
+
+const r2 = x => x == null ? null : Math.round(x * 100) / 100;
+// rekord strony: s (0 nowa, 1 w nauce, 3 trwale pamiętana), due, last, i (odstęp), S, D, ef, n, r (powtórki), l (zapomnienia), g (oceny), dis
+const FIELDS = ['s', 'due', 'last', 'i', 'S', 'D', 'ef', 'n', 'r', 'l', 'g', 'dis', 'sub'];
+
+class CourseProgress {
+  constructor(guid, title) {
+    Object.assign(this, { guid, title, perDay: 10, subtypes: null, total: 0, pages: new Map(), notes: new Map(),
+      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0 });
+  }
+  roll(today) { if (this.day !== today) { this.day = today; this.newToday = 0; this.drill = []; } }
+  enabledSub(sub) { return !this.subtypes || !sub || this.subtypes.has(sub); }
+  due(today) {
+    const out = [];
+    for (const [id, r] of this.pages) if (r.s === 1 && !r.dis && r.due <= today && this.enabledSub(r.sub)) out.push(id);
+    // najpierw najdawniej zaległe; w obrębie dnia kolejność mieszana, ale stała
+    const key = id => (this.pages.get(id).due * 1e6) + ((id * 2654435761) % 1e6);
+    return out.sort((a, b) => key(a) - key(b));
+  }
+  /** Moja lista: dodaje strony na początek nauki (bez limitu dziennego). */
+  addToList(ids) { let n = 0; for (const id of ids) if (!this.list.includes(id)) { this.list.push(id); n++; } return n; }
+  removeFromList(ids) { const s = new Set(ids); this.list = this.list.filter(x => !s.has(x)); }
+  newLeft() { return Math.max(0, this.perDay - this.newToday); }
+  done() { let n = 0; for (const r of this.pages.values()) if (r.s && !r.dis && this.enabledSub(r.sub)) n++; return n; }
+  /** Nowe strony na dziś wg kolejności kursu (potrzebny spis treści). */
+  newPages(tree, has, limit = this.newLeft()) {
+    const out = [];
+    if (limit <= 0) return out;
+    for (const n of tree.order) {
+      const r = this.pages.get(n.id);
+      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !has(n.id)) continue;
+      out.push(n.id); if (out.length >= limit) break;
+    }
+    return out;
+  }
+  /** Ocena strony. Zwraca dane do cofnięcia. */
+  rate(id, g, today, opts, sub = 0) {
+    const before = { rec: this.pages.get(id), newToday: this.newToday, drill: this.drill.slice(), list: this.list.slice(), hist: { ...(this.hist[today] || {}) }, rytm: this.rytmReviews };
+    const prev = this.pages.get(id), isNew = !prev || !prev.s, fromList = this.list.includes(id);
+    const rec = grade(prev, g, today, opts.algo, opts.retention, id); rec.sub ??= sub;
+    this.pages.set(id, rec);
+    if (fromList) this.list = this.list.filter(x => x !== id); // Moja lista: poza dziennym limitem nowych
+    else if (isNew) this.newToday++;
+    const h = this.hist[today] ||= { r: 0, n: 0, l: 0 };
+    if (isNew) h.n++; else h.r++; if (g === 1 && !isNew) h.l++;
+    if (g < 3 && !this.drill.includes(id)) this.drill.push(id);
+    this.rytmReviews++;
+    return before;
+  }
+  /** Utrwalenie: Wiem zdejmuje stronę z listy, Nie wiem przesuwa na koniec. Terminy się nie zmieniają. */
+  drillAnswer(id, ok) { const i = this.drill.indexOf(id); if (i < 0) return; this.drill.splice(i, 1); if (!ok) this.drill.push(id); }
+  undo(id, before, today) {
+    if (before.rec) this.pages.set(id, before.rec); else this.pages.delete(id);
+    this.newToday = before.newToday; this.drill = before.drill; this.hist[today] = before.hist; this.rytmReviews = before.rytm; if (before.list) this.list = before.list;
+  }
+  known(id, today) { const r = this.pages.get(id) || {}; this.pages.set(id, { ...r, s: 3, last: today }); }
+  forget(id) { this.pages.delete(id); }
+
+  /** Zastępuje stan danymi z SuperMemo (kurs z readSmDb). Notatki dopisane w Rytmie zostają. */
+  importSm(sm, today) {
+    this.title ||= sm.title; this.perDay = sm.perDay || this.perDay; this.subtypes = sm.subtypes; this.total = sm.total;
+    this.pages = new Map();
+    for (const [id, p] of sm.pages) {
+      const sub = p.sub || 0;
+      if (p.d) { this.pages.set(id, { s: 0, dis: 1, sub }); continue; }
+      if (p.s === 3) { this.pages.set(id, { s: 3, last: p.last, r: p.r, l: p.l, g: p.g, sub }); continue; }
+      if (p.s !== 1 && p.s !== 2) continue;
+      const f = fromSm(p.i, p.l, p.r);
+      this.pages.set(id, { s: 1, due: p.n, last: p.last || p.n - p.i, i: p.i, S: f.S, D: f.D, ef: f.ef, n: f.n, r: p.r, l: p.l, g: p.g, sub });
+    }
+    const own = [...this.notes].filter(([, n]) => n.own);
+    this.notes = new Map([...sm.notes].map(([id, t]) => [id, { t }]));
+    for (const [id, n] of own) this.notes.set(id, n);
+    this.hist = { ...(sm.hist || {}) };
+    this.importedAt = Date.now(); this.rytmReviews = 0; this.roll(today); this.drill = [];
+  }
+  /** Zastępuje stan postępami z Profesora Henry'ego (readHenryProgress). */
+  importHenry(pr, total, today) {
+    this.pages = new Map();
+    for (const r of pr.recs) {
+      if (r.known) { this.pages.set(r.key, { s: 3, last: r.last, r: r.reps }); continue; }
+      const i = Math.max(1, r.ivl || 1), ef = r.ef > 0.5 && r.ef < 10 ? r.ef : 2.5;
+      this.pages.set(r.key, { s: 1, last: r.last, i, due: r.last + i, S: i, D: Math.min(10, Math.max(1, 3 + (3 - ef) * 3.5)), ef: Math.min(ef, 3), n: r.reps > 1 ? 2 : 1, r: r.reps, l: 0, g: '' });
+    }
+    this.total = total; this.subtypes = null;
+    this.importedAt = Date.now(); this.rytmReviews = 0; this.roll(today); this.drill = [];
+  }
+  toJSON() {
+    return { v: 1, app: 'Rytm', guid: this.guid, title: this.title, perDay: this.perDay, subtypes: this.subtypes ? [...this.subtypes] : null,
+      total: this.total, day: this.day, newToday: this.newToday, drill: this.drill, list: this.list, hist: this.hist, importedAt: this.importedAt,
+      rytmReviews: this.rytmReviews, saved: this.saved, fields: FIELDS,
+      pages: [...this.pages].map(([id, r]) => [id, ...FIELDS.map(f => f === 'S' || f === 'D' || f === 'ef' ? r2(r[f]) : r[f] ?? null)]),
+      notes: [...this.notes].map(([id, n]) => [id, n.t, n.own ? 1 : 0]) };
+  }
+  static fromJSON(o) {
+    const c = new CourseProgress(o.guid, o.title);
+    Object.assign(c, { perDay: o.perDay, subtypes: o.subtypes ? new Set(o.subtypes) : null, total: o.total, day: o.day, newToday: o.newToday,
+      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0 });
+    const f = o.fields || FIELDS;
+    for (const row of o.pages) { const r = {}; f.forEach((k, i) => { const v = row[i + 1]; if (v != null) r[k] = v; }); c.pages.set(row[0], r); }
+    for (const [id, t, own] of o.notes || []) c.notes.set(id, own ? { t, own: true } : { t });
+    return c;
+  }
+}
+
+/** Wszystkie postępy + zapis. Jeden plik rytm-postepy.json w wybranym folderze (główna kopia) + IndexedDB (zapasowa). */
+const FILE = 'rytm-postepy.json';
+class Progress {
+  constructor() { this.courses = new Map(); this.dir = null; this.timer = 0; this.dirty = new Set(); this.cache = new Map(); this.onSaveError = null; this.index = new Set(); this.legacy = []; }
+  get(guid, title) {
+    guid = guid.toLowerCase();
+    if (!this.courses.has(guid)) this.courses.set(guid, new CourseProgress(guid, title));
+    const c = this.courses.get(guid); if (title && !c.title) c.title = title; return c;
+  }
+  take(o) { const cur = this.courses.get(o.guid); if (!cur || (o.saved || 0) >= (cur.saved || 0)) this.courses.set(o.guid, CourseProgress.fromJSON(o)); }
+  async load(dir) {
+    this.dir = dir || null; this.legacy = [];
+    const idx = (await kvGet('prog:index')) || [];
+    for (const g of idx) { this.index.add(g); const o = await kvGet('prog:' + g); if (o) this.courses.set(g, CourseProgress.fromJSON(o)); }
+    if (!this.dir) return;
+    for await (const e of this.dir.values()) {
+      if (e.kind !== 'file') continue;
+      try {
+        if (e.name === FILE) { const o = JSON.parse(await (await e.getFile()).text()); if (o.app === 'Rytm') for (const c of o.courses || []) if (c.guid) this.take(c); }
+        else if (/^rytm-[0-9a-z-]+\.json$/i.test(e.name)) { // starszy zapis: plik na kurs
+          const o = JSON.parse(await (await e.getFile()).text()); if (o.app === 'Rytm' && o.guid) { this.take(o); this.legacy.push(e.name); }
+        }
+      } catch (err) { console.warn('Pominięto plik', e.name, err); }
+    }
+  }
+  /** Zapis z opóźnieniem: seria ocen to jeden zapis pliku. */
+  save(c, delay = 2000) {
+    this.dirty.add(c.guid); clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), delay);
+  }
+  async flush() {
+    clearTimeout(this.timer); this.timer = 0;
+    if (!this.dirty.size) return;
+    const list = [...this.dirty]; this.dirty.clear();
+    for (const g of list) {
+      const c = this.courses.get(g); if (!c) continue;
+      c.saved = Date.now(); const o = c.toJSON();
+      this.cache.set(g, JSON.stringify(o)); // tylko zmienione kursy serializujemy ponownie
+      await kvSet('prog:' + g, o);
+      if (!this.index.has(g)) { this.index.add(g); await kvSet('prog:index', [...this.index]); }
+    }
+    await this.writeFile();
+  }
+  async writeFile() {
+    if (!this.dir) return;
+    for (const [g, c] of this.courses) if (!this.cache.has(g) && (c.pages.size || c.notes.size || c.importedAt)) this.cache.set(g, JSON.stringify(c.toJSON()));
+    const body = `{"app":"Rytm","v":2,"saved":${Date.now()},"courses":[\n${[...this.cache.values()].join(',\n')}\n]}`;
+    try { const fh = await this.dir.getFileHandle(FILE, { create: true }); const w = await fh.createWritable(); await w.write(body); await w.close(); }
+    catch (e) { this.onSaveError?.(e); }
+  }
+  async writeAll() { for (const g of this.courses.keys()) this.dirty.add(g); await this.flush(); }
+  /** Usuwa stare pliki rytm-<kurs>.json (po zapisaniu wszystkiego w jednym pliku). */
+  async removeLegacy() {
+    let n = 0; for (const name of this.legacy) { try { await this.dir.removeEntry(name); n++; } catch (e) { console.warn(name, e); } }
+    this.legacy = []; return n;
+  }
+}
+
+return { CourseProgress, FILE, Progress };
+})();
+// ---- app.js
+(() => {
+// Rytm — nauka z kursów SuperMemo: plan dnia, powtórki, utrwalenia, terminarz, notatki.
+
+
+
+
+
+
+
+
+const $ = (s, r = document) => r.querySelector(s);
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const fmt = n => n.toLocaleString('pl-PL');
+const days = n => n === 1 ? '1 dzień' : fmt(n) + ' dni';
+const shortDays = n => n < 30 ? days(n) : n < 365 ? Math.round(n / 30.4) + ' mies.' : (n / 365).toFixed(n < 3650 ? 1 : 0).replace('.', ',') + ' r.';
+const main = $('#main');
+const S = { root: null, rootHandle: null, dbHandle: null, dataHandle: null, courses: [], byGuid: new Map(), prog: new Progress(),
+  cur: null, tree: null, node: null, view: null, phase: 'ask', task: null, skip: new Set(), urls: [], last: null };
+const SUB = { 1: 'Powiedz słowo', 2: 'Uzupełnij zdanie', 3: 'Wybierz słowo', 4: 'Wybierz definicję', 5: 'Posłuchaj i powiedz', 6: 'Posłuchaj i uzupełnij' };
+const GRADE = { 1: 'Nie wiem', 2: 'Prawie', 3: 'Wiem' };
+const hasFSA = 'showDirectoryPicker' in window;
+// algorytm osobno dla kursów SuperMemo i dla Profesora Henry'ego
+const algoOf = c => c?.henry ? pref.get('algoHenry', pref.get('algo', 'fsrs')) : pref.get('algoSM', pref.get('algo', 'fsrs'));
+const opts = c => ({ algo: algoOf(c), retention: pref.get('ret', 90) / 100 });
+const algoName = a => a === 'fsrs' ? 'FSRS' : 'SM-2';
+const T = () => todayNum();
+
+// ---------- drobiazgi
+function applyTheme() { const t = pref.get('theme', 'auto'); if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
+applyTheme();
+// wielkości elementów (zmienne CSS, zapamiętane)
+const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [780, v => v + 'px', v => v + ' px'],
+  side: [320, v => v + 'px', v => v + ' px'], planh: [42, v => v + '%', v => v + '%'] };
+function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get('size.' + k, d))); }
+applySizes();
+let toastEl;
+function toast(msg, action, ms = 4000) {
+  toastEl?.remove(); const t = toastEl = h('div', 'toast'); t.setAttribute('role', 'status'); t.append(h('span', '', msg));
+  if (action) { const b = h('button', 'link', action.label); b.type = 'button'; b.onclick = () => { t.remove(); action.fn(); }; t.append(b); }
+  document.body.append(t); setTimeout(() => t.remove(), ms);
+}
+function ask(title, text, yes = 'Tak') {
+  const d = $('#ask'); $('#askT').textContent = title; $('#askP').textContent = text; $('#askYes').textContent = yes;
+  d.showModal(); return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'yes'), { once: true }));
+}
+const dots = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 60 12'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<circle cx="5" cy="6" r="4" fill="currentColor"/><circle cx="17" cy="6" r="4" fill="currentColor"/><circle cx="35" cy="6" r="4" fill="currentColor"/><circle cx="55" cy="6" r="4" fill="var(--hl)"/>'; return s; };
+$('#brand').prepend(dots());
+const btn = (label, fn, cls = '') => { const b = h('button', 'btn ' + cls, label); b.type = 'button'; b.onclick = fn; return b; };
+const row = (...b) => { const r = h('div', 'row'); r.append(...b.filter(Boolean)); return r; };
+function chrome(on) { $('#side').hidden = !on; $('#nav').hidden = !on; $('#sideBtn').hidden = !on; $('#gs').hidden = !on; $('#app').classList.toggle('full', !on); }
+function setView(...nodes) { closeAudio(); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
+
+// ---------- start
+async function boot() {
+  S.rootHandle = await kvGet('coursesDir'); S.dbHandle = await kvGet('smdbFile'); S.dataHandle = await kvGet('dataDir');
+  S.henryHandles = (await kvGet('henryDirs')) || [];
+  if (!S.rootHandle) { await S.prog.load(null); return welcome(); }
+  const rootOk = await permitted(S.rootHandle, false), dataOk = !S.dataHandle || await permitted(S.dataHandle, false, 'readwrite');
+  if (rootOk && dataOk) await start(); else resume();
+}
+async function start() {
+  const dataOk = S.dataHandle && await permitted(S.dataHandle, false, 'readwrite');
+  await S.prog.load(dataOk ? S.dataHandle : null);
+  await openRoot(handleDir(S.rootHandle));
+  migrate();
+}
+/** Przejście ze starego zapisu (plik na kurs) na jeden plik. */
+async function migrate() {
+  if (!S.prog.legacy.length || !S.prog.dir) return;
+  await S.prog.writeAll();
+  const n = S.prog.legacy.length;
+  const ok = await ask('Jeden plik z postępami', `Rytm zapisuje teraz wszystkie postępy w jednym pliku „${FILE}” w folderze „${S.prog.dir.name}”. Wszystko z ${n} starych plików rytm-….json jest już w nim. Usunąć stare pliki?`, 'Usuń stare pliki');
+  if (ok) { const k = await S.prog.removeLegacy(); toast(`Usunięto ${k} ${k === 1 ? 'plik' : k < 5 ? 'pliki' : 'plików'}. Postępy są w „${FILE}”.`); }
+}
+function welcomeShell(title) {
+  chrome(false); const w = h('section', 'welcome'); const t = h('h1'); const d = dots(); d.classList.add('dots'); t.append(d, title); w.append(t); return w;
+}
+function welcome() {
+  const w = welcomeShell('Twoje kursy SuperMemo, w przeglądarce');
+  w.append(h('p', '', 'Wskaż folder, w którym trzymasz kursy (pliki course.smpak i course.smdif). Rytm czyta je na miejscu, nic nie kopiuje i nic nie wysyła.'),
+    row(btn('Wybierz folder z kursami', pickRoot, 'main')),
+    h('small', '', hasFSA ? 'Chrome zapamięta folder, więc następnym razem wystarczy jedno kliknięcie.' : 'Ta przeglądarka nie zapamiętuje folderów. Najlepiej działa Chrome lub Edge.'));
+  setView(w);
+}
+function resume() {
+  const w = welcomeShell('Witaj z powrotem');
+  w.append(h('p', '', 'Chrome prosi o potwierdzenie dostępu do Twoich folderów.'),
+    row(btn('Otwórz Rytm', async () => {
+      if (!(await permitted(S.rootHandle, true))) return toast('Bez zgody nie mogę odczytać kursów.');
+      if (S.dataHandle && !(await permitted(S.dataHandle, true, 'readwrite'))) toast('Bez zgody na folder postępów zapisuję tylko w przeglądarce.');
+      for (const hd of S.henryHandles) await permitted(hd, true).catch(() => false);
+      await start();
+    }, 'main'), btn('Wybierz inny folder z kursami', pickRoot)),
+    h('small', '', 'W oknie Chrome wybierz „Zezwalaj przy każdej wizycie”, a ten krok zniknie.'));
+  setView(w);
+}
+async function pickRoot() {
+  if (hasFSA) {
+    try { const hd = await showDirectoryPicker({ id: 'rytm-kursy', mode: 'read' }); S.rootHandle = hd; await kvSet('coursesDir', hd); if (!S.prog.courses.size) await S.prog.load(null); await openRoot(handleDir(hd)); }
+    catch (e) { if (e.name !== 'AbortError') toast('Nie udało się otworzyć folderu: ' + e.message); }
+  } else {
+    const inp = h('input'); inp.type = 'file'; inp.webkitdirectory = true;
+    inp.onchange = async () => { if (inp.files.length) { if (!S.prog.courses.size) await S.prog.load(null); openRoot(fileListDir(inp.files)); } }; inp.click();
+  }
+}
+async function pickData() {
+  try {
+    const hd = await showDirectoryPicker({ id: 'rytm-postepy', mode: 'readwrite' });
+    S.dataHandle = hd; await kvSet('dataDir', hd);
+    const had = S.prog.courses.size; const old = S.prog.courses;
+    S.prog.courses = new Map(); S.prog.cache.clear(); await S.prog.load(hd);
+    for (const [g, c] of old) if (!S.prog.courses.has(g) || (c.saved || 0) > (S.prog.courses.get(g).saved || 0)) S.prog.courses.set(g, c);
+    await S.prog.writeAll(); refreshSettings(); refreshAll(); migrate();
+    toast(had ? 'Postępy zapisane w wybranym folderze.' : 'Folder na postępy ustawiony.');
+  } catch (e) { if (e.name !== 'AbortError') toast('Nie udało się otworzyć folderu: ' + e.message); }
+}
+S.prog.onSaveError = e => toast('Nie udało się zapisać pliku postępów (' + e.message + '). Kopia jest w przeglądarce.');
+
+// ---------- kursy
+async function openRoot(dir) {
+  S.root = dir; S.courses = []; S.byGuid.clear();
+  const w = welcomeShell('Szukam kursów…'); const p = h('p', '', ''); w.append(p); setView(w);
+  try {
+    const found = await findCourses(dir, n => p.textContent = `Znalezione: ${n}`);
+    for (const info of found) {
+      try { const c = await Course.open(info); c.meta = await c.head(); if (!c.meta?.guid) continue; c.guid = c.meta.guid.toLowerCase();
+        if (S.byGuid.has(c.guid)) continue; S.courses.push(c); S.byGuid.set(c.guid, c);
+        const cp = S.prog.get(c.guid, c.meta.title); if (!cp.importedAt && !cp.rytmReviews && c.meta.perDay) cp.perDay = c.meta.perDay; }
+      catch (e) { console.warn(info.path, e); }
+    }
+  } catch (e) { p.textContent = 'Nie udało się przejrzeć folderu: ' + e.message; return; }
+  await loadHenry();
+  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
+  if (!S.courses.length) {
+    const w2 = welcomeShell('Nie widzę tu kursów');
+    w2.append(h('p', '', `W folderze „${dir.name}” nie ma kursów SuperMemo. Wybierz folder, w którym są podfoldery z plikami course.smpak.`), row(btn('Wybierz inny folder', pickRoot, 'main')));
+    return setView(w2);
+  }
+  chrome(true); today();
+}
+const cpOf = c => S.prog.get(c.guid, c.meta.title);
+async function treeOf(c) { if (!c.tr) c.tr = await c.tree(); return c.tr; }
+const itemName = id => `item${String(id).padStart(5, '0')}.xml`;
+const hasItem = c => id => c.has(itemName(id));
+/** Liczby na dziś dla kursu: powtórki, nowe, utrwalenia, % przerobionych. */
+function counts(c) {
+  const cp = cpOf(c), t = T(); cp.roll(t);
+  const due = cp.due(t).filter(id => !S.skip.has(c.guid + ':' + id)).length;
+  let nw = cp.newLeft();
+  if (c.tr) nw = cp.newPages(c.tr, hasItem(c), nw).filter(id => !S.skip.has(c.guid + ':' + id)).length;
+  else if (cp.total && cp.done() >= cp.total) nw = 0;
+  if (c.tr && !cp.total) cp.total = c.tr.order.filter(n => cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) && !cp.pages.get(n.id)?.dis).length;
+  const pct = cp.total ? Math.min(100, cp.done() / cp.total * 100) : 0;
+  const list = cp.list.filter(id => !S.skip.has(c.guid + ':' + id)).length;
+  return { due, nw, drill: cp.drill.length, list, pct };
+}
+const work = k => k.due + k.list + k.nw + k.drill;
+const pctTxt = p => p.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+
+// ---------- Plan nauki (lewy panel)
+function renderPlan() {
+  const ul = $('#plan'); ul.replaceChildren();
+  for (const c of S.courses) {
+    const k = counts(c), li = h('li', c === S.cur ? 'on' : ''), b = h('button', 'pc'); b.type = 'button';
+    const tot = work(k);
+    b.append(h('span', 't', c.meta.title), h('span', 'n' + (tot ? '' : ' zero'), tot ? fmt(tot) : '✓'));
+    b.onclick = () => { learn(c); closeSide(); document.body.classList.remove('plan-open'); };
+    li.append(b);
+    if (c === S.cur) {
+      const sub = h('ul', 'phases');
+      for (const [key, label, n] of [['due', 'Powtórki', k.due], ['list', 'Moja lista', k.list], ['new', 'Nowy materiał', k.nw], ['drill', 'Utrwalenia', k.drill]]) {
+        if (key === 'list' && !n) continue;
+        const x = h('li'), xb = h('button', S.task?.kind === key ? 'cur' : ''); xb.type = 'button';
+        xb.append(h('i', 'ph ' + key), label, h('b', '', fmt(n))); xb.disabled = !n;
+        if (S.lock?.guid === c.guid && S.lock.kind === key) xb.classList.add('locked');
+        xb.onclick = () => { learn(c, key); closeSide(); document.body.classList.remove('plan-open'); }; x.append(xb); sub.append(x);
+      }
+      li.append(sub);
+    }
+    ul.append(li);
+  }
+}
+
+// ---------- Na dzisiaj masz zaplanowane
+function today() {
+  chrome(true); S.task = null;
+  const sec = h('section', 'today');
+  const d = new Date();
+  sec.append(h('p', 'date', d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })), h('h1', '', 'Na dzisiaj masz zaplanowane'));
+  const anyImport = [...S.prog.courses.values()].some(c => c.importedAt);
+  if (!anyImport) {
+    const n = h('div', 'hint'); n.append(h('b', '', 'Masz postępy w SuperMemo?'), h('span', '', ' Wczytaj je, a Rytm przejmie Twoje terminy powtórek i notatki.'), btn('Wczytaj z SuperMemo', () => importDb(true), 'small'));
+    sec.append(n);
+  } else if (!S.dataHandle && hasFSA) {
+    const n = h('div', 'hint'); n.append(h('b', '', 'Gdzie zapisywać postępy?'), h('span', '', ' Teraz są tylko w przeglądarce. Wskaż folder, a Rytm zapisze je w plikach.'), btn('Wybierz folder', pickData, 'small'));
+    sec.append(n);
+  }
+  const tbl = h('table', 'plan-t'); const th = h('thead'); const hr = h('tr');
+  const anyList = S.courses.some(c => cpOf(c).list.length);
+  for (const [t, cls] of [['Kurs', ''], ['Powtórki', 'num'], ...(anyList ? [['Moja lista', 'num']] : []), ['Nowe', 'num'], ['Utrwalenia', 'num'], ['Przerobiono', 'num pct'], ['Nowych dziennie', 'num lim']]) hr.append(h('th', cls, t));
+  th.append(hr); tbl.append(th);
+  const tb = h('tbody'); let sum = { due: 0, nw: 0, drill: 0, list: 0 };
+  for (const c of S.courses) {
+    const k = counts(c), cp = cpOf(c), tr = h('tr');
+    sum.due += k.due; sum.nw += k.nw; sum.drill += k.drill; sum.list += k.list;
+    const name = h('td', 'name'); const nb = h('button', 'link0', c.meta.title); nb.type = 'button'; nb.onclick = () => learn(c); name.append(nb);
+    const cell = (v, cls = '') => h('td', 'num ' + cls + (v ? '' : ' zero'), fmt(v));
+    const pc = h('td', 'num pct'); const bar = h('span', 'pbar'); const fill = h('i'); fill.style.width = k.pct + '%'; bar.append(fill); pc.append(h('span', '', pctTxt(k.pct)), bar);
+    const lim = h('td', 'num lim'); const st = h('span', 'step');
+    const minus = h('button', '', '−'), plus = h('button', '', '+'), val = h('output', '', String(cp.perDay));
+    minus.type = plus.type = 'button'; minus.setAttribute('aria-label', 'Mniej nowych stron dziennie'); plus.setAttribute('aria-label', 'Więcej nowych stron dziennie');
+    const setL = v => { cp.perDay = Math.max(0, Math.min(200, v)); S.prog.save(cp); today(); };
+    minus.onclick = () => setL(cp.perDay - (cp.perDay > 20 ? 5 : 1)); plus.onclick = () => setL(cp.perDay + (cp.perDay >= 20 ? 5 : 1));
+    st.append(minus, val, plus); lim.append(st);
+    tr.append(name, cell(k.due, 'due'), ...(anyList ? [cell(k.list)] : []), cell(k.nw), cell(k.drill), pc, lim); tb.append(tr);
+  }
+  tbl.append(tb);
+  const tf = h('tfoot'); const fr = h('tr'); fr.append(h('td', 'name', 'Razem'), h('td', 'num', fmt(sum.due)), ...(anyList ? [h('td', 'num', fmt(sum.list))] : []), h('td', 'num', fmt(sum.nw)), h('td', 'num', fmt(sum.drill)), h('td'), h('td')); tf.append(fr); tbl.append(tf);
+  const wrap = h('div', 'tbl'); wrap.append(tbl); sec.append(wrap);
+  const total = sum.due + sum.nw + sum.drill + sum.list;
+  const go = btn(total ? 'Rozpocznij' : 'Na dziś wszystko zrobione', () => learnNext(), 'main big'); go.disabled = !total; go.id = 'startBtn';
+  sec.append(row(go, btn('Terminarz', calendar)));
+  sec.append(h('p', 'mute small', total ? `Najpierw powtórki, potem nowy materiał, na końcu utrwalenia stron, które dziś sprawiły kłopot. Algorytm: SuperMemo ${algoName(algoOf(null))}, Henry ${algoName(algoOf({ henry: true }))}.` : 'Wróć jutro albo zajrzyj do terminarza.'));
+  S.cur = null; renderPlan(); $('#where').textContent = ''; $('#toc').replaceChildren(); $('#rep').replaceChildren(h('p', 'mute', 'Wybierz kurs z planu.'));
+  setView(sec); go.focus({ preventScroll: true });
+}
+$('#brand').onclick = () => S.root && today();
+$('#navToday').onclick = () => S.root && today();
+$('#navCal').onclick = () => S.root && calendar();
+
+// ---------- nauka
+async function useCourse(c) {
+  if (S.cur === c && c.tr) return;
+  S.cur = c; await treeOf(c); S.tree = c.tr;
+  $('#where').textContent = c.meta.title; buildToc();
+}
+/** Następna strona do nauki w kursie: powtórki -> Moja lista -> nowe -> utrwalenia.
+ *  Wybrany etap (only) zostaje, aż się skończy; dopiero wtedy wracamy do zwykłej kolejności. */
+async function learn(c, only) {
+  await useCourse(c);
+  const cp = cpOf(c), t = T(); cp.roll(t);
+  const okItem = hasItem(c);
+  const free = id => {
+    if (S.skip.has(c.guid + ':' + id)) return false;
+    if (!okItem(id)) { S.skip.add(c.guid + ':' + id); S.missing = (S.missing || 0) + 1; clearTimeout(S.missT);
+      S.missT = setTimeout(() => toast(`Pominięto ${fmt(S.missing)} ${S.missing === 1 ? 'stronę' : 'stron'}: brak ich w plikach kursu (sprawdź pliki smpak i smdif).`, null, 6000), 300); return false; }
+    return true;
+  };
+  let id, kind;
+  if (!only || only === 'due') { id = cp.due(t).find(free); kind = 'due'; }
+  if (!id && (!only || only === 'list')) { id = cp.list.find(free); kind = 'list'; }
+  if (!id && (!only || only === 'new') && cp.newLeft() > 0) { id = cp.newPages(S.tree, okItem, cp.newLeft() + 20).find(free); kind = 'new'; }
+  if (!id && (!only || only === 'drill')) { id = cp.drill.find(free); kind = 'drill'; }
+  if (!id) {
+    if (only) { const names = { due: 'Powtórki', list: 'Moja lista', new: 'Nowy materiał', drill: 'Utrwalenia' };
+      toast(`${names[only]}: wszystko zrobione w tym kursie.`); S.lock = null; return learn(c); }
+    return learnNext(c);
+  }
+  S.lock = only ? { guid: c.guid, kind: only } : null;
+  S.task = { kind, guid: c.guid };
+  await showPage(S.tree.byId.get(id) || { id, ix: -1, name: 'Strona ' + id });
+}
+/** Przechodzi do następnego kursu z pracą na dziś (albo kończy dzień). */
+async function learnNext(after) {
+  const list = S.courses, i0 = after ? list.indexOf(after) : -1;
+  for (let k = 1; k <= list.length; k++) {
+    const c = list[(i0 + k + list.length) % list.length];
+    if (c === after) continue;
+    if (work(counts(c))) return learn(c);
+  }
+  doneDay();
+}
+function doneDay() {
+  const t = T(); let r = 0, n = 0, l = 0;
+  for (const cp of S.prog.courses.values()) { const x = cp.hist[t]; if (x) { r += x.r; n += x.n; l += x.l; } }
+  const w = h('section', 'today');
+  w.append(h('p', 'date', 'Koniec na dziś'), h('h1', '', 'Wszystko zrobione'),
+    h('p', 'lead', r + n ? `Dzisiaj: ${fmt(r)} ${r === 1 ? 'powtórka' : 'powtórek'}, ${fmt(n)} ${n === 1 ? 'nowa strona' : 'nowych stron'}${l ? `, zapomniane: ${l}` : ''}.` : 'Na dziś nie ma nic do zrobienia.'),
+    row(btn('Terminarz', calendar, 'main'), btn('Plan na dziś', today)));
+  leaveCourse(); setView(w);
+}
+
+// ---------- spis treści
+function stOf(id) {
+  const r = S.cur && cpOf(S.cur).pages.get(id); if (!r) return null;
+  if (r.dis) return 'dis'; if (r.s === 3) return 's3'; if (r.s === 1) return r.due <= T() ? 'due' : 's1'; return null;
+}
+const ST_LABEL = { s1: 'w nauce', due: 'na dziś', s3: 'trwale pamiętana', dis: 'wyłączona' };
+function label(n) {
+  if (n.sub === 1000 && n.kw) return [n.kw, n.pos];
+  if (n.type === 'exercise' && SUB[n.sub] && n.parent?.sub === 1000) return [SUB[n.sub]];
+  if (n.type === 'exercise' && n.kw && n.kw !== n.name) return [n.kw];
+  return [n.name.replace(/^-\s*/, '') || ('Strona ' + n.id)];
+}
+function nodeEl(n) {
+  const li = h('li'), b = h('button'); b.type = 'button';
+  const [t, small] = label(n); b.append(t); if (small) b.append(h('small', '', small));
+  if (n.type === 'exercise') {
+    li.className = 'pg'; b.dataset.id = n.id;
+    const cp = cpOf(S.cur); if (!cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0)) li.classList.add('off');
+    const st = stOf(n.id); if (st) { const d = h('span', 'st ' + st); d.title = ST_LABEL[st]; b.append(d); if (st === 'dis') li.classList.add('off'); }
+    b.onclick = () => { browse(n); closeSide(); };
+  } else {
+    li.className = 'grp' + (n.sub === 1000 ? ' word' : '');
+    b.setAttribute('aria-expanded', 'false'); b.onclick = () => toggle(li, n);
+  }
+  li._n = n; li.append(b); return li;
+}
+function toggle(li, n, force) {
+  const open = force ?? !li.classList.contains('open');
+  li.classList.toggle('open', open); li.firstChild.setAttribute('aria-expanded', open);
+  let ul = li.querySelector(':scope > ul');
+  if (open && !ul) { ul = h('ul'); for (const k of n.kids) ul.append(nodeEl(k)); li.append(ul); }
+  if (ul) ul.hidden = !open; return ul;
+}
+function buildToc() {
+  const ul = h('ul'); const top = S.tree.root.kids.length === 1 && S.tree.root.kids[0].kids.length ? S.tree.root.kids[0].kids : S.tree.root.kids;
+  for (const k of top) if (k.kids.length || k.type === 'exercise') ul.append(nodeEl(k));
+  $('#toc').replaceChildren(ul);
+}
+function revealInToc(n) {
+  if (!n.parent) return;
+  const chain = []; for (let p = n.parent; p && p.id; p = p.parent) chain.unshift(p);
+  let scope = $('#toc > ul'); if (!scope) return;
+  for (const p of chain) { const li = [...scope.children].find(x => x._n === p); if (!li) break; scope = toggle(li, p, true); }
+  $('#toc [aria-current]')?.removeAttribute('aria-current');
+  const b = $(`#toc .pg > button[data-id="${n.id}"]`);
+  if (b) { b.setAttribute('aria-current', 'page'); const st = stOf(n.id); const d = b.querySelector('.st'); if (d) d.className = 'st ' + (st || ''); b.scrollIntoView({ block: 'nearest' }); }
+}
+function closeSide() { $('#side').classList.remove('open'); }
+$('#sideBtn').onclick = () => $('#side').classList.toggle('open');
+
+/** Strona otwarta ze spisu treści: oceniamy ją tylko, jeśli jest dziś w planie. */
+function browse(n) {
+  const cp = cpOf(S.cur), r = cp.pages.get(n.id), t = T();
+  let kind = 'browse';
+  if (cp.list.includes(n.id)) kind = 'list';
+  else if (cp.drill.includes(n.id)) kind = 'drill';
+  else if (r?.s === 1 && r.due <= t && !r.dis) kind = 'due';
+  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0)) kind = 'new';
+  S.task = { kind, guid: S.cur.guid }; showPage(n);
+}
+
+// ---------- strona
+// tła kategorii z kursów SuperMemo (images/NNNNN_1024.png); kilka różnych na kurs, więc trzymamy je w pamięci
+const bgCache = new Map();
+function courseBg(c, id) {
+  const key = c.guid + ':' + id; if (bgCache.has(key)) return bgCache.get(key);
+  const p = (async () => {
+    const n = String(id).padStart(5, '0');
+    for (const r of ['1024', '0720', '0512']) { const b = await c.blob(`images/${n}_${r}.png`, 'image/png'); if (b) return URL.createObjectURL(b); }
+    return null;
+  })();
+  bgCache.set(key, p); return p;
+}
+const audio = new Audio(); audio.preload = 'auto';
+function closeAudio() { audio.pause(); S.urls.forEach(u => URL.revokeObjectURL(u)); S.urls = []; }
+async function mediaUrl(id, letter, kind) {
+  const c = S.cur; const b = kind === 'img' ? await c.image(id, letter) : await c.media(id, letter);
+  if (!b) return null; const u = URL.createObjectURL(b); S.urls.push(u); return u;
+}
+async function play(id, letter, el) {
+  const u = el?._url || await mediaUrl(id, letter); if (!u) { el?.remove(); return false; }
+  if (el) el._url = u;
+  document.querySelectorAll('.play.on').forEach(b => b.classList.remove('on'));
+  audio.src = u; el?.classList.add('on'); audio.onended = () => el?.classList.remove('on');
+  try { await audio.play(); return true; } catch { el?.classList.remove('on'); return false; }
+}
+const ICON = {
+  play: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+  playA: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="19.5" cy="17.5" r="2.5"/>',
+  prev: '<path d="m15 18-6-6 6-6"/>', next: '<path d="m9 18 6-6-6-6"/>',
+  note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
+};
+const iconBtn = (name, title, fn) => { const b = h('button', 'icon'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title);
+  b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[name]}</svg>`; b.onclick = fn; return b; };
+
+async function showPage(n) {
+  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null;
+  pref.set('page.' + S.cur.guid, n.id);
+  revealInToc(n); renderPlan(); renderRep(); focusInfo();
+  const xml = await S.cur.item(n.id);
+  if (S.node !== n) return;
+  const sheet = h('article', 'sheet' + (pref.get('hidePl', false) ? ' hide-pl' : ''));
+  const tag = { due: 'Powtórka', new: 'Nowa strona', list: 'Moja lista', drill: 'Utrwalenie', browse: 'Przeglądanie' }[S.task?.kind || 'browse'];
+  if (!xml) {
+    sheet.append(h('p', 'mute', 'Tej strony nie ma w plikach kursu. Sprawdź, czy w folderze kursu są wszystkie pliki: course.smpak oraz course.smdif, smdif2, smdif3.'));
+    const bar = h('div', 'act'); bar.append(h('span', 'grow'), btn('Pomiń', () => { S.skip.add(S.cur.guid + ':' + n.id); next(); }, 'main'));
+    main.replaceChildren(sheet, bar); return;
+  }
+  const v = renderItem(xml, { id: n.id, day: T(), typo: pref.get('typo', 'prawie'), image: letter => mediaUrl(n.id, letter, 'img') });
+  S.view = v; S.sheet = sheet;
+  const crumbs = h('div', 'crumbs'); crumbs.append(h('span', 'kind ' + (S.task?.kind || 'browse'), tag));
+  for (const x of [v.lesson, v.chapter]) if (x && x.textContent.trim()) { const s = h('span'); s.append(...x.childNodes); crumbs.append(s); }
+  sheet.append(crumbs);
+  if (v.instruction.textContent.trim()) sheet.append(v.instruction);
+  sheet.append(v.question, ...v.trays);
+  if (v.bg && pref.get('bgs', true) && !S.cur.henry) courseBg(S.cur, v.bg).then(u => { if (u && S.sheet === sheet) { const b = h('div', 'bg'); b.style.backgroundImage = `url("${u}")`; sheet.prepend(b); sheet.classList.add('has-bg'); } });
+  v.question.addEventListener('click', e => { if (e.target.classList.contains('pl')) sheet.classList.add('done'); });
+  const noteBox = h('div', 'notebox'); noteBox.id = 'noteBox';
+  main.replaceChildren(sheet, noteBox, actions(v)); main.scrollTop = 0;
+  renderNote();
+  const first = v.controls.find(c => c.kind === 'type')?.inp;
+  if (first && matchMedia('(pointer: fine)').matches) { first.focus(); first.setSelectionRange(first.value.length, first.value.length); }
+  else $('#primary')?.focus({ preventScroll: true });
+  if (v.qAudio && pref.get('autoplay', true)) play(n.id, 'q', $('#playQ'));
+}
+function actions(v) {
+  const bar = h('div', 'act'); bar.id = 'act';
+  const n = S.node;
+  const left = h('div', 'tools');
+  if (v?.qAudio) { const b = iconBtn('play', 'Nagranie pytania (R)', () => play(n.id, 'q', b)); b.id = 'playQ'; b.classList.add('play'); left.append(b); }
+  if (v?.aAudio) { const b = iconBtn('playA', 'Nagranie odpowiedzi', () => play(n.id, 'a', b)); b.id = 'playA'; b.classList.add('play'); b.hidden = true; left.append(b); }
+  left.append(iconBtn('note', 'Notatka (Ctrl+H)', () => editNote()));
+  if (S.task?.kind === 'browse') {
+    const ix = n.ix ?? -1;
+    const prev = iconBtn('prev', 'Poprzednia strona', () => step(-1)); prev.disabled = ix <= 0;
+    const nx = iconBtn('next', 'Następna strona', () => step(1)); nx.disabled = ix < 0 || ix >= S.tree.order.length - 1;
+    left.append(prev, nx);
+  }
+  const right = h('div', 'grades'); right.id = 'grades';
+  const p = h('button', 'btn main check'); p.type = 'button'; p.id = 'primary';
+  p.textContent = v.controls.length ? 'Sprawdź odpowiedź' : 'Pokaż odpowiedź'; p.onclick = () => reveal();
+  right.append(p);
+  bar.append(left, right);
+  return bar;
+}
+function step(d) {
+  const o = S.tree.order; let i = (S.node.ix ?? -1) + d;
+  while (i >= 0 && i < o.length && !S.cur.has(itemName(o[i].id))) i += d;
+  if (i >= 0 && i < o.length) browse(o[i]);
+}
+/** Sprawdzenie i odsłonięcie odpowiedzi, potem przyciski ocen. */
+function reveal() {
+  const v = S.view; if (!v || S.phase !== 'ask') return;
+  S.phase = 'grade'; S.sheet.classList.add('done');
+  const { verdict, notes } = v.check();
+  const typoMode = pref.get('typo', 'prawie');
+  const NOTE = { variant: 'Inna pisownia (brytyjska lub amerykańska), też poprawna.', spacing: 'Pisownia łączna lub rozdzielna nie ma znaczenia.',
+    diacritics: 'Zabrakło polskich znaków.' };
+  const typoText = notes.includes('diacritics') ? NOTE.diacritics : 'Drobna literówka, poprawne litery są podkreślone.';
+  const msg = { ok: ['Dobrze', notes.map(n => NOTE[n]).filter(Boolean)[0] || ''],
+    typo: typoMode === 'wiem' ? ['Dobrze, z literówką', typoText + ' Liczona jako dobra odpowiedź.'] : ['Prawie dobrze', typoText],
+    synonym: ['To synonim', 'Znaczenie się zgadza, ale szukane jest inne słowo.'], wrong: ['Nie tym razem', ''] }[verdict];
+  if (msg) { const d = h('p', 'verdict ' + verdict); d.setAttribute('role', 'status'); d.append(msg[0]); if (msg[1]) d.append(h('small', '', msg[1])); S.sheet.append(d); }
+  if (v.answer.childNodes.length) S.sheet.append(v.answer);
+  const pa = $('#playA'); if (pa) { pa.hidden = false; if (pref.get('autoplay', true)) play(S.node.id, 'a', pa); }
+  const suggest = verdict === 'ok' || (verdict === 'typo' && typoMode === 'wiem') ? 3 : verdict === 'wrong' ? 1 : verdict === 'self' ? 0 : 2;
+  gradeButtons(suggest);
+}
+function gradeButtons(suggest) {
+  const box = $('#grades'); box.replaceChildren();
+  const kind = S.task?.kind;
+  if (kind === 'browse') {
+    box.append(h('span', 'mute small', 'Ta strona nie jest dziś w planie.'));
+    const b = btn('Dalej', () => step(1), 'main'); b.id = 'primary'; box.append(b); b.focus({ preventScroll: true }); return;
+  }
+  const cp = cpOf(S.cur), rec = cp.pages.get(S.node.id);
+  const grades = kind === 'drill' ? [1, 3] : [1, 2, 3];
+  const o = opts(S.cur), pv = kind === 'drill' ? null : preview(rec, T(), o.algo, o.retention);
+  for (const g of grades) {
+    const b = h('button', 'grade g' + g); b.type = 'button'; b.dataset.g = g;
+    b.append(h('kbd', '', String(kind === 'drill' ? (g === 1 ? 1 : 2) : g)), h('span', 'gl', GRADE[g]));
+    if (pv) b.append(h('span', 'gi', shortDays(pv[g])));
+    b.onclick = () => rate(g);
+    if (kind === 'drill' ? (suggest === 3 ? g === 3 : suggest && g === 1) : g === suggest) b.classList.add('sug');
+    box.append(b);
+  }
+  (box.querySelector('.sug') || box.querySelector('.g3')).focus({ preventScroll: true });
+}
+async function rate(g) {
+  if (S.phase !== 'grade') return; S.phase = 'rated';
+  const c = S.cur, cp = cpOf(c), id = S.node.id, t = T();
+  if (S.task.kind === 'drill') {
+    const before = cp.drill.slice(); cp.drillAnswer(id, g === 3);
+    S.last = { undo: () => { cp.drill = before; }, c, id };
+  } else {
+    const before = cp.rate(id, g, t, opts(c), S.node.parent?.sub === 1000 ? S.node.sub : 0);
+    S.last = { undo: () => cp.undo(id, before, t), c, id };
+    const r = cp.pages.get(id);
+    toast(`${GRADE[g]}: następna powtórka za ${days(r.i)} (${dayDate(r.due)}).`, { label: 'Cofnij', fn: undo }, 3500);
+  }
+  S.prog.save(cp);
+  next();
+}
+async function undo() {
+  const l = S.last; if (!l) return; S.last = null; l.undo(); S.prog.save(cpOf(l.c));
+  await useCourse(l.c); const n = S.tree.byId.get(l.id); const r = cpOf(l.c).pages.get(l.id);
+  const lc = cpOf(l.c);
+  S.task = { kind: lc.list.includes(l.id) ? 'list' : lc.drill.includes(l.id) && r?.s === 1 && r.due > T() ? 'drill' : r && r.s ? 'due' : 'new', guid: l.c.guid };
+  showPage(n);
+}
+function next() { learn(S.cur, S.lock?.guid === S.cur.guid ? S.lock.kind : undefined); }
+
+// ---------- panel Powtórka
+function renderRep() {
+  const box = $('#rep'); box.replaceChildren();
+  if (!S.cur || !S.node) { box.append(h('p', 'mute', 'Wybierz kurs z planu.')); return; }
+  const cp = cpOf(S.cur), r = cp.pages.get(S.node.id), t = T(), k = counts(S.cur);
+  const dl = h('dl', 'facts');
+  const add = (dt, dd) => { dl.append(h('dt', '', dt), h('dd', '', dd)); };
+  if (!r || (!r.s && !r.dis)) add('Stan', 'Nowa strona');
+  else if (r.dis) add('Stan', 'Wyłączona');
+  else if (r.s === 3) add('Stan', 'Trwale pamiętana');
+  else {
+    const span = Math.max(1, r.i || 1), gone = Math.min(span, Math.max(0, t - (r.last ?? t)));
+    const bar = h('div', 'ivl'); const f = h('i'); f.style.width = Math.min(100, gone / span * 100) + '%'; bar.append(f);
+    bar.title = `Minęło ${days(gone)} z ${days(span)}`;
+    box.append(bar);
+    add('Interwał', days(r.i)); add('Następna powtórka', r.due <= t ? (r.due < t ? `zaległa od ${dayDate(r.due)}` : 'dzisiaj') : dayDate(r.due));
+    if (r.last) add('Ostatnio', dayDate(r.last));
+    add('Powtórki', fmt(r.r || 0)); if (r.l) add('Zapomniana', `${r.l}×`);
+    if (r.g) { const gd = h('dd', 'gdots'); for (const ch of r.g) { const i = h('i', 'gd g' + ch); i.title = GRADE[ch]; gd.append(i); } dl.append(h('dt', '', 'Ostatnie oceny'), gd); }
+  }
+  add('Przerobiono', pctTxt(k.pct));
+  box.append(dl);
+  const acts = h('div', 'row');
+  const ids = listIds(S.cur, S.node), onList = ids.length && ids.every(i => cp.list.includes(i));
+  acts.append(btn(onList ? 'Na mojej liście ✓' : 'Do mojej listy', () => toggleList(S.cur, S.node), 'small'));
+  if (!r || r.s !== 3) acts.append(btn('Trwale pamiętam', markKnown, 'small'));
+  else acts.append(btn('Przywróć do nauki', restore, 'small'));
+  box.append(acts);
+}
+async function markKnown() {
+  if (!S.node) return;
+  const cp = cpOf(S.cur), id = S.node.id, before = cp.pages.get(id), drill = cp.drill.slice();
+  const name = S.node.parent?.sub === 1000 ? `„${S.node.parent.kw}” (${SUB[S.node.sub] || S.node.name})` : 'ta strona';
+  const ok = await ask('Trwale pamiętam?', `Strona ${name} zniknie z powtórek na stałe. W razie czego przywrócisz ją przyciskiem „Przywróć do nauki” w panelu Powtórka.`, 'Wyłącz z powtórek');
+  if (!ok || S.node?.id !== id) return;
+  cp.known(id, T()); cp.drill = cp.drill.filter(x => x !== id); S.prog.save(cp);
+  S.last = { undo: () => { if (before) cp.pages.set(id, before); else cp.pages.delete(id); cp.drill = drill; }, c: S.cur, id };
+  toast('Strona wyłączona z powtórek.', { label: 'Cofnij', fn: undo });
+  if (S.task?.kind === 'browse') renderRep(); else next();
+}
+function restore() {
+  const cp = cpOf(S.cur), id = S.node.id, r = cp.pages.get(id);
+  if (r?.i) cp.pages.set(id, { ...r, s: 1, due: T() + 1 }); else cp.forget(id);
+  S.prog.save(cp); renderRep(); toast('Strona wróci do powtórek.');
+}
+
+// ---------- notatki
+function renderNote() {
+  const box = $('#noteBox'); if (!box || !S.node) return;
+  const n = cpOf(S.cur).notes.get(S.node.id); box.replaceChildren();
+  if (!n) return;
+  const a = h('aside', 'note'); a.append(h('b', '', n.own ? 'Twoja notatka' : 'Twoja notatka z SuperMemo'), h('div', 'nt', n.t));
+  a.onclick = () => editNote(); a.title = 'Kliknij, aby edytować'; box.append(a);
+}
+function editNote() {
+  const box = $('#noteBox'); if (!box || !S.node) return;
+  const cp = cpOf(S.cur), id = S.node.id, n = cp.notes.get(id);
+  const a = h('aside', 'note edit'); const ta = h('textarea'); ta.value = n?.t || ''; ta.rows = Math.max(3, (n?.t || '').split('\n').length + 1);
+  ta.placeholder = 'Twoja notatka do tej strony…'; ta.setAttribute('aria-label', 'Notatka');
+  const save = () => { const v = ta.value.trim(); if (v) cp.notes.set(id, { t: v, own: true }); else cp.notes.delete(id); S.prog.save(cp); renderNote(); };
+  ta.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); renderNote(); } if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } e.stopPropagation(); };
+  const r = row(btn('Zapisz', save, 'small main'), btn('Anuluj', renderNote, 'small'), n ? btn('Usuń', () => { ta.value = ''; save(); }, 'small') : null);
+  a.append(h('b', '', 'Notatka'), ta, r); box.replaceChildren(a); ta.focus();
+}
+
+// ---------- wyszukiwanie słów we wszystkich kursach (pasek u góry i Moja lista)
+function wordStatus(x) {
+  const cp = cpOf(x.c), ids = listIds(x.c, x.n);
+  if (ids.length && ids.every(i => cp.list.includes(i))) return ['na liście', 'on'];
+  const rs = ids.map(i => cp.pages.get(i)).filter(Boolean);
+  if (rs.some(r => r.s === 1)) return ['w nauce', ''];
+  if (rs.length && rs.every(r => r.s === 3)) return ['trwale pamiętane', ''];
+  return ['nowe', 'new'];
+}
+async function openWord(x) {
+  const n = x.n.sub === 1000 ? (x.n.kids.find(k => cpOf(x.c).enabledSub(k.sub) && x.c.has(itemName(k.id))) || x.n.kids[0]) : x.n;
+  closeSearch(); chrome(true); await useCourse(x.c); browse(n); closeSide();
+}
+/** Wiersz wyniku: słowo, część mowy, znaczenie, kurs, stan i przycisk „Dodaj do nauki”. */
+function resultRow(x, after) {
+  const li = h('li'), t = h('button', 't'); t.type = 'button'; t.title = 'Otwórz w kursie';
+  t.append(h('b', '', label(x.n)[0]), x.pos ? h('i', 'pos', ' ' + x.pos) : '', x.pl ? h('span', 'pl', ' ' + x.pl) : '', h('small', '', x.c.meta.title));
+  t.onclick = () => openWord(x);
+  const [st, cls] = wordStatus(x);
+  const b = h('button', 'btn small ' + (cls === 'on' ? '' : 'main'), cls === 'on' ? 'Usuń z nauki' : 'Dodaj do nauki'); b.type = 'button';
+  b.onclick = e => { e.stopPropagation(); toggleList(x.c, x.n); li.replaceWith(resultRow(x, after)); after?.(); };
+  li.append(t, h('span', 'st2 ' + cls, st), b);
+  if (!x.pl && !x.c.henry) fillPl(x, t);
+  return li;
+}
+async function fillPl(x, t) {
+  const n = x.n.sub === 1000 ? x.n.kids.find(k => x.c.has(itemName(k.id))) : x.n; if (!n) return;
+  const xml = await x.c.item(n.id); const m = xml && xml.slice(xml.indexOf('<question>')).match(/<translation lang="pl">([^<]+)</);
+  if (m && m[1].trim()) { x.pl = m[1].trim(); (t.querySelector('.pos') || t.querySelector('b')).after(h('span', 'pl', ' ' + x.pl)); }
+}
+async function findWords(v, box) {
+  if (!searchIndex) { box.replaceChildren(h('li', 'mute pad', 'Wczytuję spisy kursów…')); searchIndex = await buildIndex(t => box.firstChild && (box.firstChild.textContent = `Wczytuję: ${t}…`)); }
+  const a = [], b = [];
+  for (const x of searchIndex) { if (x.key.startsWith(v) || x.alt.startsWith(v)) a.push(x); else if (x.key.includes(v) || x.alt.includes(v)) b.push(x); if (a.length >= 50) break; }
+  return [...a, ...b].slice(0, 50);
+}
+const gq = $('#gq'), gres = $('#gres');
+function closeSearch() { gres.hidden = true; }
+let gT;
+gq.oninput = () => { clearTimeout(gT); gT = setTimeout(async () => {
+  const v = gq.value.trim().toLowerCase();
+  if (v.length < 2) { gres.hidden = true; return; }
+  const ul = h('ul', 'results'); gres.replaceChildren(ul); gres.hidden = false;
+  const hits = await findWords(v, ul);
+  if (gq.value.trim().toLowerCase() !== v) return;
+  ul.replaceChildren(...(hits.length ? hits.map(x => resultRow(x)) : [h('li', 'mute pad', 'Nic nie znaleziono.')]));
+}, 150); };
+gq.onfocus = () => { if (gq.value.trim().length >= 2 && gres.childNodes.length) gres.hidden = false; };
+gq.onkeydown = e => { if (e.key === 'Escape') { gq.value = ''; closeSearch(); gq.blur(); } if (e.key === 'ArrowDown') { e.preventDefault(); gres.querySelector('button')?.focus(); } e.stopPropagation(); };
+gres.onkeydown = e => { if (e.key === 'Escape') { closeSearch(); gq.focus(); } e.stopPropagation(); };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#gs')) closeSearch(); });
+
+// ---------- Moja lista
+/** Strony do dodania: w kursach słownictwa SuperMemo całe słowo (włączone rodzaje ćwiczeń), poza tym jedna strona. */
+function listIds(c, n) {
+  const cp = cpOf(c), word = n.sub === 1000 ? n : n.parent?.sub === 1000 ? n.parent : null;
+  if (word) return word.kids.filter(k => k.type === 'exercise' && cp.enabledSub(k.sub) && !cp.pages.get(k.id)?.dis && c.has(itemName(k.id))).map(k => k.id);
+  return n.type === 'exercise' ? [n.id] : [];
+}
+function toggleList(c, n) {
+  const cp = cpOf(c), ids = listIds(c, n); if (!ids.length) { toast('Tego słowa nie ma w plikach kursu, więc nie da się go uczyć.'); return; }
+  const on = ids.every(i => cp.list.includes(i));
+  if (on) { cp.removeFromList(ids); toast('Usunięto z mojej listy.'); }
+  else { cp.addToList(ids); toast(`Dodano do mojej listy: ${label(n.sub === 1000 || n.parent?.sub !== 1000 ? n : n.parent)[0]}. Będzie zaraz po powtórkach, poza dziennym limitem.`); }
+  S.prog.save(cp); renderPlan(); if (S.node) renderRep(); return !on;
+}
+let searchIndex = null;
+async function buildIndex(onProgress) {
+  const out = [];
+  for (const c of S.courses) {
+    onProgress?.(c.meta.title); const tr = await treeOf(c);
+    for (const n of tr.byId.values()) {
+      if (c.henry) { if (n.type !== 'exercise') continue; const it = c.items.get(n.id); out.push({ c, n, key: (it.kind === 'w' ? it.en : it.gap).toLowerCase(), alt: (it.kind === 'w' ? it.pl : it.gapPl).toLowerCase(), pl: it.kind === 'w' ? it.pl : it.before + '…' + it.after }); }
+      else if (n.sub === 1000 && n.kw) out.push({ c, n, key: n.kw.toLowerCase(), alt: '', pl: '', pos: n.pos });
+      else if (n.type === 'exercise' && !n.parent?.sub && (n.kw || n.name)) out.push({ c, n, key: (n.kw || n.name).replace(/^-\s*/, '').toLowerCase(), alt: '', pl: '' });
+    }
+  }
+  return out;
+}
+async function myList() {
+  chrome(true); leaveCourse();
+  const sec = h('section', 'mylist');
+  sec.append(h('h1', '', 'Moja lista'), h('p', 'mute', 'Wyszukaj słowo we wszystkich kursach i dodaj je do listy. Słowa z listy są do nauki od razu, zaraz po powtórkach, poza dziennym limitem nowych stron.'));
+  const q = h('input', 'bigsearch'); q.type = 'search'; q.placeholder = 'Szukaj słowa po angielsku albo po polsku (Henry)'; q.setAttribute('aria-label', 'Szukaj słowa');
+  const res = h('ul', 'results'), mine = h('div', 'onlist');
+  sec.append(q, res, mine); setView(sec); q.focus();
+  const row = x => resultRow(x, drawMine);
+  function drawMine() {
+    mine.replaceChildren();
+    const groups = S.courses.map(c => [c, cpOf(c).list]).filter(([, l]) => l.length);
+    if (!groups.length) { mine.append(h('p', 'mute', 'Lista jest pusta.')); return; }
+    const total = groups.reduce((a, [, l]) => a + l.length, 0);
+    const head = h('div', 'lhead'); head.append(h('h2', '', `Na liście: ${fmt(total)}`), btn('Ucz się z listy', async () => { const [c] = groups[0]; await learn(c, 'list'); }, 'main'));
+    mine.append(head);
+    for (const [c, l] of groups) {
+      const box = h('div', 'lgroup'); box.append(h('h3', '', c.meta.title));
+      const ul = h('ul'); const tr = c.tr;
+      const seen = new Set();
+      for (const id of l) {
+        const n = tr?.byId.get(id); const shown = n?.parent?.sub === 1000 ? n.parent : n; if (!shown || seen.has(shown)) continue; seen.add(shown);
+        const li = h('li'); li.append(h('span', '', label(shown)[0]));
+        const x = h('button', 'link', 'Usuń'); x.type = 'button'; x.onclick = () => { toggleList(c, shown); drawMine(); };
+        li.append(x); ul.append(li);
+      }
+      box.append(ul); mine.append(box);
+    }
+  }
+  for (const c of S.courses) if (cpOf(c).list.length) await treeOf(c);
+  drawMine();
+  let tm;
+  q.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
+    const v = q.value.trim().toLowerCase(); if (v.length < 2) { res.replaceChildren(); return; }
+    const hits = await findWords(v, res);
+    res.replaceChildren(...(hits.length ? hits.map(row) : [h('li', 'mute', 'Nic nie znaleziono.')]));
+  }, 150); };
+}
+$('#navList').onclick = () => S.root && myList();
+
+// ---------- Terminarz
+let calMonth = null, calCourse = 'all';
+function leaveCourse() { S.task = null; S.cur = null; S.node = null; $('#where').textContent = ''; $('#toc').replaceChildren(); $('#rep').replaceChildren(h('p', 'mute', 'Wybierz kurs z planu.')); renderPlan(); }
+function calendar() {
+  chrome(true); leaveCourse();
+  const t = T(), now = new Date();
+  calMonth ??= { y: now.getFullYear(), m: now.getMonth() };
+  const sel = calCourse === 'all' ? [...S.prog.courses.values()] : [S.prog.courses.get(calCourse)].filter(Boolean);
+  const due = new Map(), done = new Map();
+  for (const cp of sel) {
+    for (const r of cp.pages.values()) if (r.s === 1 && !r.dis && cp.enabledSub(r.sub)) { const d = Math.max(t, r.due); due.set(d, (due.get(d) || 0) + 1); }
+    for (const [d, x] of Object.entries(cp.hist)) done.set(+d, (done.get(+d) || 0) + x.r + x.n);
+  }
+  const sec = h('section', 'cal');
+  const head = h('div', 'calhead');
+  const mName = new Date(calMonth.y, calMonth.m, 1).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+  const prev = iconBtn('prev', 'Poprzedni miesiąc', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } calendar(); });
+  const nx = iconBtn('next', 'Następny miesiąc', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } calendar(); });
+  const s = h('select'); s.setAttribute('aria-label', 'Kurs');
+  s.append(new Option('Wszystkie kursy', 'all')); for (const c of S.courses) s.append(new Option(c.meta.title, c.guid)); s.value = calCourse;
+  s.onchange = () => { calCourse = s.value; calendar(); };
+  head.append(h('h1', '', 'Terminarz'), h('span', 'grow'), s);
+  const nav = h('div', 'calnav'); nav.append(prev, h('h2', '', mName), nx, btn('Dziś', () => { calMonth = null; calendar(); }, 'small'));
+  const grid = h('div', 'grid'); grid.setAttribute('role', 'grid');
+  for (const d of ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']) grid.append(h('div', 'dow', d));
+  const first = new Date(calMonth.y, calMonth.m, 1), lead = (first.getDay() + 6) % 7, nDays = new Date(calMonth.y, calMonth.m + 1, 0).getDate();
+  let max = 1; for (let i = 1; i <= nDays; i++) { const dn = todayNum(new Date(calMonth.y, calMonth.m, i)); max = Math.max(max, dn >= t ? due.get(dn) || 0 : done.get(dn) || 0); }
+  for (let i = 0; i < lead; i++) grid.append(h('div', 'day blank'));
+  for (let i = 1; i <= nDays; i++) {
+    const dn = todayNum(new Date(calMonth.y, calMonth.m, i)), fut = dn >= t, v = fut ? due.get(dn) || 0 : done.get(dn) || 0;
+    const cell = h('div', 'day' + (dn === t ? ' today' : '') + (fut ? ' fut' : ' past'));
+    cell.append(h('span', 'dn', String(i)));
+    if (v) { const b = h('span', 'cnt', fmt(v)); cell.append(b); cell.style.setProperty('--a', Math.min(1, 0.15 + v / max * 0.85).toFixed(2)); }
+    cell.title = fut ? `${dayDate(dn)}: zaplanowane ${v}` : `${dayDate(dn)}: zrobione ${v}`;
+    grid.append(cell);
+  }
+  // najbliższe 14 dni
+  const wk = h('div', 'week'); wk.append(h('h2', '', 'Najbliższe dwa tygodnie'));
+  const bars = h('div', 'bars'); let m2 = 1; for (let i = 0; i < 14; i++) m2 = Math.max(m2, due.get(t + i) || 0);
+  for (let i = 0; i < 14; i++) {
+    const v = due.get(t + i) || 0, d = new Date((t + i) * 864e5);
+    const b = h('div', 'b' + (i === 0 ? ' today' : '')); const f = h('i'); f.style.height = (v / m2 * 100) + '%';
+    b.append(h('span', 'v', fmt(v)), f, h('span', 'l', i === 0 ? 'dziś' : d.toLocaleDateString('pl-PL', { weekday: 'short', timeZone: 'UTC' })));
+    b.title = `${dayDate(t + i)}: ${v}`; bars.append(b);
+  }
+  wk.append(bars);
+  sec.append(head, nav, grid, h('p', 'mute small', 'Żółte: zaplanowane powtórki (zaległe liczą się do dzisiaj). Zielone: strony przerobione danego dnia, w SuperMemo lub w Rytmie.'), wk);
+  setView(sec);
+}
+
+// ---------- Profesor Henry
+S.henry = []; // [{dir, name, courses:[HenryCourse], handle?}]
+async function openHenryDir(dir, handle) {
+  const bases = await findHenry(dir);
+  if (!bases.length) return null;
+  const entry = { dir, name: dir.name, handle, courses: [] };
+  for (const info of bases) {
+    try { const c = await HenryCourse.open(info); c.henryInfo = info; entry.courses.push(c); } catch (e) { console.warn('Henry', info.base, e); }
+  }
+  return entry;
+}
+function addHenryCourses(entry) {
+  searchIndex = null;
+  for (const c of entry.courses) {
+    if (S.byGuid.has(c.guid)) S.courses = S.courses.filter(x => x.guid !== c.guid);
+    S.courses.push(c); S.byGuid.set(c.guid, c);
+    const cp = S.prog.get(c.guid, c.meta.title); if (!cp.total) cp.total = c.items.size;
+  }
+}
+async function loadHenry() {
+  S.henry = [];
+  for (const hd of S.henryHandles || []) {
+    if (!(await permitted(hd, false))) continue;
+    try { const e = await openHenryDir(handleDir(hd), hd); if (e) { S.henry.push(e); addHenryCourses(e); } } catch (e) { console.warn('Henry', e); }
+  }
+}
+async function pickHenry() {
+  let dir, handle;
+  try {
+    if (hasFSA) { handle = await showDirectoryPicker({ id: 'rytm-henry', mode: 'read' }); dir = handleDir(handle); }
+    else dir = await new Promise(ok => { const i = h('input'); i.type = 'file'; i.webkitdirectory = true; i.onchange = () => ok(i.files.length ? fileListDir(i.files) : null); i.click(); });
+  } catch (e) { if (e.name !== 'AbortError') toast('Nie udało się otworzyć folderu: ' + e.message); return; }
+  if (!dir) return;
+  toast('Wczytuję Profesora Henry\'ego…', null, 2000);
+  const entry = await openHenryDir(dir, handle);
+  if (!entry?.courses.length) return toast('To nie jest folder Profesora Henry\'ego (nie ma w nim folderu db z bazą słówek).', null, 6000);
+  S.henry = S.henry.filter(e => !(handle && e.handle && e.name === entry.name));
+  S.henry.push(entry);
+  if (handle) { const list = (S.henryHandles || []).filter(x => x.name !== handle.name); list.push(handle); S.henryHandles = list; await kvSet('henryDirs', list); }
+  addHenryCourses(entry);
+  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
+  await convertHenry(entry);
+}
+/** Przerabia postępy Henry'ego (najnowszy profil) na postępy Rytmu. */
+async function convertHenry(entry) {
+  const found = [];
+  for (const c of entry.courses) { const pr = await readHenryProgress(c.henryInfo); if (pr) found.push([c, pr]); }
+  if (!found.length) { refreshSettings(); today(); return toast('Folder dodany. Nie znalazłem w nim postępów, kursy zaczynasz od nowa.', null, 5000); }
+  const mine = found.filter(([c]) => cpOf(c).rytmReviews);
+  if (mine.length) {
+    const n = mine.reduce((a, [c]) => a + cpOf(c).rytmReviews, 0);
+    if (!(await ask('Zastąpić postępy z Rytmu?', `W Rytmie oceniłeś ${fmt(n)} ${n === 1 ? 'stronę' : 'stron'} w kursach Henry'ego. Konwersja zastąpi je stanem z programu Profesor Henry.`, 'Konwertuj'))) return;
+  }
+  const t = T(), lines = [];
+  for (const [c, pr] of found) {
+    const cp = cpOf(c); cp.importHenry(pr, c.items.size, t); S.prog.dirty.add(cp.guid);
+    const when = new Date(pr.saved).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
+    lines.push(`${c.meta.title}: ${fmt(pr.recs.length)} (profil „${pr.profile}”, stan z ${when})`);
+  }
+  await S.prog.flush();
+  pref.set('henryInfo', lines);
+  S.skip.clear(); refreshSettings(); today();
+  toast('Postępy Henry\'ego przekonwertowane. ' + lines.join('; '), null, 7000);
+}
+async function reconvertHenry() {
+  if (!S.henry.length) return toast('Najpierw dodaj folder Profesora Henry\'ego.');
+  for (const e of S.henry) { if (e.handle && !(await permitted(e.handle, true))) continue; await convertHenry(e); }
+}
+
+// ---------- import z SuperMemo
+async function importDb(pickFirst) {
+  let file;
+  try {
+    if (pickFirst || !S.dbHandle) {
+      if ('showOpenFilePicker' in window) {
+        const [fh] = await showOpenFilePicker({ id: 'rytm-baza', types: [{ description: 'Baza SuperMemo (Repetitions.dat)', accept: { 'application/octet-stream': ['.dat'] } }] });
+        S.dbHandle = fh; await kvSet('smdbFile', fh);
+      } else file = await new Promise(ok => { const i = h('input'); i.type = 'file'; i.accept = '.dat'; i.onchange = () => ok(i.files[0]); i.click(); });
+    } else if (!(await permitted(S.dbHandle, true))) return toast('Bez zgody nie mogę odczytać bazy.');
+    file ||= await S.dbHandle.getFile();
+  } catch (e) { if (e.name !== 'AbortError') toast('Nie udało się otworzyć pliku: ' + e.message); return; }
+  let sm;
+  try { sm = readSmDb(await file.arrayBuffer()); }
+  catch (e) { console.error(e); return toast(/SQLite/.test(e.message) ? 'To nie jest baza SuperMemo (Repetitions.dat).' : 'Nie udało się wczytać bazy. Zamknij SuperMemo i spróbuj ponownie.', null, 6000); }
+  const mine = [...sm.values()].map(x => S.prog.courses.get(x.guid)).filter(c => c?.rytmReviews);
+  if (mine.length) {
+    const n = mine.reduce((a, c) => a + c.rytmReviews, 0);
+    const ok = await ask('Zastąpić postępy z Rytmu?', `Od ostatniego wczytania oceniłeś w Rytmie ${fmt(n)} ${n === 1 ? 'stronę' : 'stron'} (${mine.map(c => c.title).join(', ')}). Wczytanie z SuperMemo zastąpi te oceny stanem z SuperMemo. Twoje notatki z Rytmu zostaną.`, 'Wczytaj z SuperMemo');
+    if (!ok) return;
+  }
+  const t = T(); let pages = 0;
+  for (const x of sm.values()) { const cp = S.prog.get(x.guid, x.title); cp.importSm(x, t); pages += cp.pages.size; S.prog.dirty.add(cp.guid); }
+  await S.prog.flush();
+  const when = new Date(file.lastModified).toLocaleString('pl-PL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  pref.set('smInfo', { name: file.name, when, pages, at: Date.now() });
+  S.skip.clear(); S.cur = null;
+  refreshSettings(); today();
+  toast(S.dataHandle ? `Baza SuperMemo przekonwertowana (stan z ${when}). Postępy zapisane w folderze „${S.dataHandle.name}”.`
+    : `Baza SuperMemo przekonwertowana (stan z ${when}). Wskaż folder na postępy, aby zapisać je w plikach.`, null, 6000);
+}
+function refreshAll() { if (S.root) { if (S.view && S.node) { renderPlan(); renderRep(); } else today(); } }
+
+// ---------- klawiatura
+document.addEventListener('keydown', e => {
+  if ($('dialog[open]')) return;
+  const typing = (e.target.tagName === 'INPUT' && !['checkbox', 'range'].includes(e.target.type)) || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT';
+  if (e.key === 'F4' && S.root) { e.preventDefault(); myList(); return; }
+  if (e.key === 'F11' && S.root) { e.preventDefault(); setFocus(!document.body.classList.contains('focus')); return; }
+  if (e.key === 'Escape' && document.body.classList.contains('focus') && !document.fullscreenElement) { setFocus(false); return; }
+  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') && S.root && !$('#gs').hidden) { e.preventDefault(); gq.focus(); gq.select(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h' && S.node) { e.preventDefault(); editNote(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && S.node) { e.preventDefault(); markKnown(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing && S.last) { e.preventDefault(); undo(); return; }
+  if (!S.view || !S.node) return;
+  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'Enter' && !e.isComposing) {
+    if (S.phase === 'ask' && (typing || !e.target.matches('button') || e.target.matches('.choice, .chip, .tile, .slot, #primary'))) { e.preventDefault(); reveal(); }
+    return; // w fazie ocen Enter naciska podświetlony przycisk
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'r') { $('#playQ')?.click(); return; }
+  if (S.phase === 'grade') {
+    const map = S.task?.kind === 'drill' ? { 1: 1, 2: 3 } : { 1: 1, 2: 2, 3: 3 };
+    if (map[e.key]) { e.preventDefault(); rate(map[e.key]); }
+    else if (S.task?.kind === 'browse' && e.key === 'ArrowRight') step(1);
+    return;
+  }
+  if (S.phase === 'ask') {
+    if (S.task?.kind === 'browse' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { step(e.key === 'ArrowRight' ? 1 : -1); return; }
+    const c = S.view.controls.find(c => c.kind === 'pick' && c.chosen < 0) || S.view.controls.find(c => c.kind === 'pick' || c.kind === 'radio');
+    const ord = S.view.controls.find(c => c.kind === 'order');
+    if (/^[1-9]$/.test(e.key) && c && +e.key <= c.opts.length) { c.choose(+e.key - 1); e.preventDefault(); }
+    else if (ord && e.key === 'Backspace') { ord.pop(); e.preventDefault(); }
+    else if (ord && e.key.length === 1 && ord.key(e.key)) e.preventDefault();
+  }
+});
+addEventListener('pagehide', () => S.prog.flush());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') S.prog.flush(); });
+
+// ---------- ustawienia
+const dlg = $('#settings');
+$('#gear').onclick = () => { refreshSettings(); dlg.showModal(); };
+function seg(id, key, def, after) {
+  $(id).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === pref.get(key, def)); b.onclick = () => { pref.set(key, b.dataset.v); after?.(); refreshSettings(); }; });
+}
+function refreshSettings() {
+  $('#sRoot').textContent = S.root ? `„${S.root.name}”, ${S.courses.length} ${S.courses.length === 1 ? 'kurs' : 'kursów'}` : 'Nie wybrano';
+  $('#sData').textContent = S.dataHandle ? `„${S.dataHandle.name}”` : hasFSA ? 'Nie wybrano, postępy są tylko w przeglądarce' : 'Ta przeglądarka nie zapisuje do folderów, postępy są w przeglądarce';
+  $('#sDataPick').hidden = !hasFSA;
+  const si = pref.get('smInfo');
+  $('#sDb').textContent = si ? `Ostatnio: ${si.name}, stan z ${si.when}` : 'Jeszcze nie wczytano';
+  $('#sDbLoad').hidden = !S.dbHandle;
+  $('#sHenry').textContent = S.henry.length ? S.henry.map(e => `„${e.name}”: ${e.courses.map(c => c.meta.title.replace('Profesor Henry: ', '')).join(', ')}`).join('; ') : 'Nie dodano';
+  $('#sHenryAgain').hidden = !S.henry.length;
+  $('#sAuto').checked = pref.get('autoplay', true); $('#sPl').checked = pref.get('hidePl', false);
+  $('#sRet').value = pref.get('ret', 90); $('#sRetOut').textContent = pref.get('ret', 90) + '%'; $('#sRetRow').hidden = algoOf(null) !== 'fsrs' && algoOf({ henry: true }) !== 'fsrs';
+  seg('#sAlgo', 'algoSM', algoOf(null)); seg('#sAlgoH', 'algoHenry', algoOf({ henry: true })); $('#sBg').checked = pref.get('bgs', true); seg('#sTheme', 'theme', 'auto', applyTheme); seg('#sTypo', 'typo', 'prawie');
+}
+$('#sRootPick').onclick = () => { dlg.close(); pickRoot(); };
+$('#sDataPick').onclick = () => pickData();
+$('#sHenryAdd').onclick = () => { dlg.close(); pickHenry(); };
+$('#sHenryAgain').onclick = () => { dlg.close(); reconvertHenry(); };
+$('#sDbPick').onclick = () => { dlg.close(); importDb(true); };
+$('#sDbLoad').onclick = () => { dlg.close(); importDb(false); };
+$('#sAuto').onchange = e => pref.set('autoplay', e.target.checked);
+$('#sBg').onchange = e => { pref.set('bgs', e.target.checked); if (S.node && S.task) showPage(S.node); };
+$('#sPl').onchange = e => { pref.set('hidePl', e.target.checked); S.sheet?.classList.toggle('hide-pl', e.target.checked); };
+$('#sRet').oninput = e => { pref.set('ret', +e.target.value); $('#sRetOut').textContent = e.target.value + '%'; };
+dlg.addEventListener('close', () => { if (S.phase === 'grade' && S.view) gradeButtons(0); });
+dlg.querySelectorAll('.sz input').forEach(inp => {
+  const k = inp.dataset.k, [d, , show] = SIZES[k], out = inp.nextElementSibling;
+  const sync = () => { inp.value = pref.get('size.' + k, d); out.textContent = show(+inp.value); };
+  inp.oninput = () => { pref.set('size.' + k, +inp.value); out.textContent = show(+inp.value); applySizes(); };
+  inp._sync = sync; sync();
+});
+$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set('size.' + k, SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
+
+// ---------- tryb pełnoekranowy
+function setFocus(on) {
+  document.body.classList.toggle('focus', on); document.body.classList.remove('plan-open');
+  if (on) { document.documentElement.requestFullscreen?.().catch(() => {}); focusInfo(); }
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+function focusInfo() { const el = $('#focusLeft'); if (!el) return; el.textContent = S.cur ? S.cur.meta.title : ''; }
+$('#focusBtn').onclick = () => setFocus(true);
+$('#focusExit').onclick = () => setFocus(false);
+$('#focusPlan').onclick = () => { document.body.classList.toggle('plan-open'); renderPlan(); };
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('focus')) setFocus(false); });
+
+boot();
+
+})();
+})();</script>
+</body>
+</html>

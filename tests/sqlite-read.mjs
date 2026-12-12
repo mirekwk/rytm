@@ -1,0 +1,12 @@
+import { openSqlite } from '/home/claude/smweb/src/sqlite.js';
+import { readFileSync } from 'node:fs';
+const b = readFileSync('/home/claude/smdb/Repetitions_przed_testami.sqlite');
+let t=performance.now();
+const db = openSqlite(b.buffer.slice(b.byteOffset, b.byteOffset+b.length));
+const items = db.rows('Items'); const notes=db.rows('Notes'); const courses=db.rows('Courses');
+console.log('ms', Math.round(performance.now()-t), items.length, notes.length, courses.length);
+console.log(courses.map(c=>[c.Id,c.Title,c.Guid,c.ItemsPerDay,c.Today].join(' | ')).join('\n'));
+const x=items.find(i=>i.CourseId==23&&i.PageNum==417); console.log(x);
+console.log(notes[0].Text.slice(0,120));
+import { createHash } from 'node:crypto';
+const h=createHash('md5'); for(const i of items.sort((a,b)=>a.CourseId-b.CourseId||a.PageNum-b.PageNum)) h.update([i.CourseId,i.PageNum,i.Status,i.NextRepetition,i.NewInterval,i.Lapses,i.Grades,i.Keywords].join('|')+'\n'); console.log(h.digest('hex'));

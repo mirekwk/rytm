@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Rytm — kursy SuperMemo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23162033'/%3E%3Ccircle cx='7' cy='16' r='3' fill='%23fff'/%3E%3Ccircle cx='14' cy='16' r='3' fill='%23fff'/%3E%3Ccircle cx='25' cy='16' r='3' fill='%23ffd43b'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="bar">
+  <button class="icon side-btn" id="sideBtn" type="button" aria-label="Plan i spis treści" aria-controls="side" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <button class="brand" id="brand" type="button" aria-label="Rytm, plan na dziś">Rytm</button>
+  <nav class="nav" id="nav" hidden>
+    <button type="button" id="navToday">Na dziś</button>
+    <button type="button" id="navList">Moja lista</button>
+    <button type="button" id="navCal">Terminarz</button>
+  </nav>
+  <div class="gsearch" id="gs" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="gq" placeholder="Szukaj słowa we wszystkich kursach" aria-label="Szukaj słowa we wszystkich kursach" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+    <div class="gres" id="gres" hidden></div>
+  </div>
+  <span class="where" id="where"></span>
+  <button class="icon" id="focusBtn" type="button" aria-label="Tryb pełnoekranowy (F11)" title="Tryb pełnoekranowy (F11)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="icon" id="gear" type="button" aria-label="Ustawienia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+</header>
+<div class="focus-left" id="focusLeft"></div>
+<div class="focus-bar" id="focusBar"><button class="btn" type="button" id="focusPlan">Plan nauki</button><button class="btn" type="button" id="focusExit">Zakończ pełny ekran (Esc)</button></div>
+<div class="app" id="app">
+  <aside class="side" id="side" hidden>
+    <section class="panel plan" aria-labelledby="planH"><h2 id="planH">Plan nauki</h2><ul id="plan"></ul></section>
+    <section class="panel tocp" aria-labelledby="tocH">
+      <h2 id="tocH">Spis treści</h2>
+      <div class="list" id="toc"></div>
+    </section>
+    <section class="panel rep" aria-labelledby="repH"><h2 id="repH">Powtórka</h2><div id="rep"><p class="mute">Wybierz kurs z planu.</p></div></section>
+  </aside>
+  <main id="main"></main>
+</div>
+<dialog id="settings" aria-labelledby="sTitle">
+  <form method="dialog">
+    <h3 id="sTitle">Ustawienia</h3>
+    <div class="set">
+      <b>Folder z kursami</b>
+      <p>Folder z podfolderami kursów (pliki course.smpak i course.smdif). Rytm tylko je czyta.</p>
+      <p class="val" id="sRoot"></p>
+      <div class="row"><button class="btn" type="button" id="sRootPick">Zmień folder</button></div>
+    </div>
+    <div class="set">
+      <b>Folder na postępy</b>
+      <p>Tu Rytm zapisuje Twoje powtórki i notatki, wszystko w jednym pliku rytm-postepy.json. Najlepiej folder, który ma kopię zapasową, np. na Dysku Google.</p>
+      <p class="val" id="sData"></p>
+      <div class="row"><button class="btn" type="button" id="sDataPick">Wybierz folder</button></div>
+    </div>
+    <div class="set">
+      <b>Konwersja bazy SuperMemo</b>
+      <p>Zamienia Repetitions.dat na pliki Rytmu (terminy powtórek, historię i notatki). Potem Rytm działa na swoich plikach i baza SuperMemo nie jest mu potrzebna. Konwersję możesz powtórzyć, jeśli dalej uczysz się w SuperMemo. W oknie wyboru wpisz w pasku adresu <b>%APPDATA%\SuperMemo World\SuperMemo UX</b> i wejdź do folderu profilu. Zamknij wcześniej SuperMemo. Plik SuperMemo nie jest zmieniany.</p>
+      <p class="val" id="sDb"></p>
+      <div class="row">
+        <button class="btn" type="button" id="sDbLoad">Konwertuj ponownie</button>
+        <button class="btn" type="button" id="sDbPick">Wybierz plik i konwertuj</button>
+      </div>
+    </div>
+    <div class="set">
+      <b>Profesor Henry</b>
+      <p>Wskaż folder programu (np. „Profesor Henry 6.0 Slownictwo” albo starszy „Angielski CD - Idioms_Phrasal Verbs”). Rytm odczyta słówka, zdania i nagrania, a postępy z najnowszego profilu przerobi na swoje. Możesz dodać oba programy.</p>
+      <p class="val" id="sHenry"></p>
+      <div class="row"><button class="btn" type="button" id="sHenryAdd">Dodaj folder Henry'ego</button><button class="btn" type="button" id="sHenryAgain">Konwertuj postępy ponownie</button></div>
+    </div>
+    <div class="set">
+      <b>Algorytm powtórek</b>
+      <div class="algo-row"><span>Kursy SuperMemo</span><div class="seg" role="group" aria-label="Algorytm dla kursów SuperMemo" id="sAlgo"><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
+      <div class="algo-row"><span>Profesor Henry</span><div class="seg" role="group" aria-label="Algorytm dla Profesora Henry'ego" id="sAlgoH"><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
+      <p style="margin-top:8px">FSRS dopasowuje odstępy do tego, jak zapamiętujesz. SM-2 to klasyczny, prosty algorytm SuperMemo.</p>
+      <label class="tg" id="sRetRow"><span>Docelowa skuteczność <output id="sRetOut"></output></span><input type="range" id="sRet" min="80" max="97" step="1" class="range"></label>
+    </div>
+    <div class="set">
+      <b>Sprawdzanie odpowiedzi</b>
+      <p>Zawsze zaliczane: wielkie i małe litery, pisownia brytyjska i amerykańska (colour, color), spacja lub łącznik (ice cream, ice-cream), „to” i rodzajnik na początku. Literówki to jedna pomyłka w słowie (dwie w długich słowach), np. przestawione litery albo brak polskich znaków.</p>
+      <div class="seg" role="group" aria-label="Literówki" id="sTypo"><button type="button" data-v="prawie">Literówka = Prawie</button><button type="button" data-v="wiem">Literówka = Wiem</button><button type="button" data-v="zle">Literówka = błąd</button></div>
+    </div>
+    <div class="set">
+      <label class="tg"><span>Odtwarzaj nagrania automatycznie</span><input type="checkbox" id="sAuto"></label>
+      <label class="tg"><span>Tła kategorii z kursów SuperMemo</span><input type="checkbox" id="sBg"></label>
+      <label class="tg"><span>Zasłaniaj polskie tłumaczenie w pytaniu</span><input type="checkbox" id="sPl"></label>
+    </div>
+    <div class="set sizes">
+      <b>Wielkość</b>
+      <label class="sz"><span>Tekst pytania i odpowiedzi</span><input type="range" class="range" data-k="qs" min="80" max="170" step="5"><output></output></label>
+      <label class="sz"><span>Cały interfejs</span><input type="range" class="range" data-k="ui" min="80" max="140" step="5"><output></output></label>
+      <label class="sz"><span>Szerokość kartki</span><input type="range" class="range" data-k="sheetw" min="560" max="1300" step="20"><output></output></label>
+      <label class="sz"><span>Szerokość panelu bocznego</span><input type="range" class="range" data-k="side" min="240" max="460" step="10"><output></output></label>
+      <label class="sz"><span>Wysokość planu nauki</span><input type="range" class="range" data-k="planh" min="20" max="70" step="2"><output></output></label>
+      <div class="row" style="justify-content:flex-start"><button class="btn small" type="button" id="sizeReset">Przywróć domyślne</button></div>
+    </div>
+    <div class="set">
+      <b>Wygląd</b>
+      <div class="seg" role="group" aria-label="Motyw" id="sTheme"><button type="button" data-v="auto">Jak w systemie</button><button type="button" data-v="light">Jasny</button><button type="button" data-v="dark">Ciemny</button></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn main" value="close">Gotowe</button></div>
+  </form>
+</dialog>
+<dialog id="ask" aria-labelledby="askT">
+  <form method="dialog"><h3 id="askT"></h3><p id="askP"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" value="no" id="askNo">Anuluj</button><button class="btn main" value="yes" id="askYes">Tak</button></div>
+  </form>
+</dialog>
+<script>/*JS*/</script>
+</body>
+</html>

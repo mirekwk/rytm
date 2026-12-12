@@ -1,0 +1,11 @@
+# pliki z danymi użytkownika i treścią kursów nie trafiają do repozytorium
+*.dat
+*.sqlite
+*.smpak
+*.smdif*
+*.txtde
+*.ogg
+*.mp3
+rytm-postepy.json
+rytm-*.json
+node_modules/
