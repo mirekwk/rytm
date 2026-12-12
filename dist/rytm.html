@@ -323,6 +323,34 @@ main { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .grade:hover, .grade.sug { border-color: var(--c); background: var(--cs); box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 45%, transparent); }
 .play.on { color: var(--ink); background: var(--hl-soft); }
 
+/* ekran nauki: duża kartka jak strona w SuperMemo, panel boczny schowany (przycisk ☰ go wysuwa) */
+body.learn .side-btn:not([hidden]) { display: inline-grid; }
+body.learn.side-on .side-btn { color: var(--ink); background: var(--sheet); }
+body.learn:not(.side-on) .app:not(.full) { grid-template-columns: 1fr; }
+body.learn:not(.side-on) .side { display: none; }
+body.learn .sheet { width: min(var(--sheetw, 1180px), 100% - 48px); margin-top: 18px; flex: 1 0 auto; min-height: min(62vh, 640px);
+  padding: 30px clamp(24px, 4.5vw, 64px) 40px; border-radius: 22px; }
+body.learn .crumbs { font-size: 15px; margin-bottom: 22px; }
+body.learn .crumbs .kind::before { width: 10px; height: 10px; }
+body.learn .instr { font-size: calc(19px * var(--qs, 1)); margin-bottom: 28px; padding-bottom: 20px; }
+body.learn .instr .pl { font-size: calc(16px * var(--qs, 1)); }
+body.learn .q, body.learn .a { font-size: calc(27px * var(--qs, 1)); line-height: 1.55; }
+body.learn .q .pl, body.learn .a .pl { font-size: calc(19px * var(--qs, 1)); margin: 4px 0 10px; }
+body.learn .q small, body.learn .a small { font-size: calc(14px * var(--qs, 1)); }
+body.learn .a { margin-top: 30px; padding-top: 24px; }
+body.learn .slot input { border-width: 2px; border-radius: 11px; }
+body.learn .chip, body.learn .choice, body.learn .tile { font-size: calc(21px * var(--qs, 1)); border-radius: 14px; }
+body.learn .chip { padding: 11px 18px; } body.learn .choice { padding: 14px 18px; }
+body.learn .tile { width: 58px; height: 62px; font-size: 28px; }
+body.learn .verdict { font-size: 20px; margin-top: 26px; } body.learn .verdict small { font-size: 16px; }
+body.learn .notebox { width: min(var(--sheetw, 1180px), 100% - 48px); }
+body.learn .note { font-size: 17px; }
+body.learn .act { width: min(var(--sheetw, 1180px), 100% - 48px); margin-inline: auto; padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); }
+body.learn .btn.check { min-width: 260px; min-height: 60px; font-size: 19px; border-radius: 14px; }
+body.learn .grade { min-width: 172px; padding: 12px 18px 13px; border-radius: 16px; }
+body.learn .grade .gl { font-size: 20px; } body.learn .grade .gi { font-size: 14px; }
+body.learn .icon { width: 44px; height: 44px; } body.learn .tools .icon svg { width: 23px; height: 23px; }
+
 /* ustawienia */
 dialog { border: 0; border-radius: 20px; padding: 0; width: min(560px, 100% - 24px); background: var(--sheet); color: var(--ink);
   box-shadow: 0 30px 80px -30px rgb(0 0 0 / .5); }
@@ -397,7 +425,7 @@ body.focus.plan-open .plan { max-height: calc(100dvh - 90px); box-shadow: 0 20px
 </head>
 <body>
 <header class="bar">
-  <button class="icon side-btn" id="sideBtn" type="button" aria-label="Plan i spis treści" aria-controls="side" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <button class="icon side-btn" id="sideBtn" type="button" aria-label="Plan i spis treści" title="Plan i spis treści" aria-controls="side" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="brand" id="brand" type="button" aria-label="Rytm, plan na dziś">Rytm</button>
   <nav class="nav" id="nav" hidden>
     <button type="button" id="navToday">Na dziś</button>
@@ -478,7 +506,7 @@ body.focus.plan-open .plan { max-height: calc(100dvh - 90px); box-shadow: 0 20px
       <b>Wielkość</b>
       <label class="sz"><span>Tekst pytania i odpowiedzi</span><input type="range" class="range" data-k="qs" min="80" max="170" step="5"><output></output></label>
       <label class="sz"><span>Cały interfejs</span><input type="range" class="range" data-k="ui" min="80" max="140" step="5"><output></output></label>
-      <label class="sz"><span>Szerokość kartki</span><input type="range" class="range" data-k="sheetw" min="560" max="1300" step="20"><output></output></label>
+      <label class="sz"><span>Szerokość kartki</span><input type="range" class="range" data-k="sheetw" min="700" max="1800" step="20"><output></output></label>
       <label class="sz"><span>Szerokość panelu bocznego</span><input type="range" class="range" data-k="side" min="240" max="460" step="10"><output></output></label>
       <label class="sz"><span>Wysokość planu nauki</span><input type="range" class="range" data-k="planh" min="20" max="70" step="2"><output></output></label>
       <div class="row" style="justify-content:flex-start"><button class="btn small" type="button" id="sizeReset">Przywróć domyślne</button></div>
@@ -1676,9 +1704,10 @@ const T = () => todayNum();
 function applyTheme() { const t = pref.get('theme', 'auto'); if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
 applyTheme();
 // wielkości elementów (zmienne CSS, zapamiętane)
-const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [780, v => v + 'px', v => v + ' px'],
+const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [1180, v => v + 'px', v => v + ' px'],
   side: [320, v => v + 'px', v => v + ' px'], planh: [42, v => v + '%', v => v + '%'] };
-function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get('size.' + k, d))); }
+const sizeKey = k => 'size.' + (k === 'sheetw' ? 'sheetL' : k); // szerokość kartki: nowy klucz, bo domyślnie jest teraz szeroka
+function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get(sizeKey(k), d))); }
 applySizes();
 let toastEl;
 function toast(msg, action, ms = 4000) {
@@ -1696,7 +1725,9 @@ $('#brand').prepend(dots());
 const btn = (label, fn, cls = '') => { const b = h('button', 'btn ' + cls, label); b.type = 'button'; b.onclick = fn; return b; };
 const row = (...b) => { const r = h('div', 'row'); r.append(...b.filter(Boolean)); return r; };
 function chrome(on) { $('#side').hidden = !on; $('#nav').hidden = !on; $('#sideBtn').hidden = !on; $('#gs').hidden = !on; $('#app').classList.toggle('full', !on); }
-function setView(...nodes) { closeAudio(); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
+function setView(...nodes) { closeAudio(); learnMode(false); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
+/** Ekran nauki: duża kartka na całą szerokość, panel boczny schowany (chyba że użytkownik go wysunie). */
+function learnMode(on) { document.body.classList.toggle('learn', on); document.body.classList.toggle('side-on', on && pref.get('learnSide', false)); }
 
 // ---------- start
 async function boot() {
@@ -1976,7 +2007,10 @@ function revealInToc(n) {
   if (b) { b.setAttribute('aria-current', 'page'); const st = stOf(n.id); const d = b.querySelector('.st'); if (d) d.className = 'st ' + (st || ''); b.scrollIntoView({ block: 'nearest' }); }
 }
 function closeSide() { $('#side').classList.remove('open'); }
-$('#sideBtn').onclick = () => $('#side').classList.toggle('open');
+$('#sideBtn').onclick = () => {
+  if (document.body.classList.contains('learn') && matchMedia('(min-width: 901px)').matches) { const on = !pref.get('learnSide', false); pref.set('learnSide', on); learnMode(true); if (on) revealInToc(S.node || {}); }
+  else $('#side').classList.toggle('open');
+};
 
 /** Strona otwarta ze spisu treści: oceniamy ją tylko, jeśli jest dziś w planie. */
 function browse(n) {
@@ -2024,7 +2058,7 @@ const iconBtn = (name, title, fn) => { const b = h('button', 'icon'); b.type = '
   b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[name]}</svg>`; b.onclick = fn; return b; };
 
 async function showPage(n) {
-  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null;
+  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null; learnMode(true);
   pref.set('page.' + S.cur.guid, n.id);
   revealInToc(n); renderPlan(); renderRep(); focusInfo();
   const xml = await S.cur.item(n.id);
@@ -2544,11 +2578,11 @@ $('#sRet').oninput = e => { pref.set('ret', +e.target.value); $('#sRetOut').text
 dlg.addEventListener('close', () => { if (S.phase === 'grade' && S.view) gradeButtons(0); });
 dlg.querySelectorAll('.sz input').forEach(inp => {
   const k = inp.dataset.k, [d, , show] = SIZES[k], out = inp.nextElementSibling;
-  const sync = () => { inp.value = pref.get('size.' + k, d); out.textContent = show(+inp.value); };
-  inp.oninput = () => { pref.set('size.' + k, +inp.value); out.textContent = show(+inp.value); applySizes(); };
+  const sync = () => { inp.value = pref.get(sizeKey(k), d); out.textContent = show(+inp.value); };
+  inp.oninput = () => { pref.set(sizeKey(k), +inp.value); out.textContent = show(+inp.value); applySizes(); };
   inp._sync = sync; sync();
 });
-$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set('size.' + k, SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
+$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set(sizeKey(k), SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
 
 // ---------- tryb pełnoekranowy
 function setFocus(on) {

@@ -28,9 +28,10 @@ const T = () => todayNum();
 function applyTheme() { const t = pref.get('theme', 'auto'); if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
 applyTheme();
 // wielkości elementów (zmienne CSS, zapamiętane)
-const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [780, v => v + 'px', v => v + ' px'],
+const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [1180, v => v + 'px', v => v + ' px'],
   side: [320, v => v + 'px', v => v + ' px'], planh: [42, v => v + '%', v => v + '%'] };
-function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get('size.' + k, d))); }
+const sizeKey = k => 'size.' + (k === 'sheetw' ? 'sheetL' : k); // szerokość kartki: nowy klucz, bo domyślnie jest teraz szeroka
+function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get(sizeKey(k), d))); }
 applySizes();
 let toastEl;
 function toast(msg, action, ms = 4000) {
@@ -48,7 +49,9 @@ $('#brand').prepend(dots());
 const btn = (label, fn, cls = '') => { const b = h('button', 'btn ' + cls, label); b.type = 'button'; b.onclick = fn; return b; };
 const row = (...b) => { const r = h('div', 'row'); r.append(...b.filter(Boolean)); return r; };
 function chrome(on) { $('#side').hidden = !on; $('#nav').hidden = !on; $('#sideBtn').hidden = !on; $('#gs').hidden = !on; $('#app').classList.toggle('full', !on); }
-function setView(...nodes) { closeAudio(); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
+function setView(...nodes) { closeAudio(); learnMode(false); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
+/** Ekran nauki: duża kartka na całą szerokość, panel boczny schowany (chyba że użytkownik go wysunie). */
+function learnMode(on) { document.body.classList.toggle('learn', on); document.body.classList.toggle('side-on', on && pref.get('learnSide', false)); }
 
 // ---------- start
 async function boot() {
@@ -328,7 +331,10 @@ function revealInToc(n) {
   if (b) { b.setAttribute('aria-current', 'page'); const st = stOf(n.id); const d = b.querySelector('.st'); if (d) d.className = 'st ' + (st || ''); b.scrollIntoView({ block: 'nearest' }); }
 }
 function closeSide() { $('#side').classList.remove('open'); }
-$('#sideBtn').onclick = () => $('#side').classList.toggle('open');
+$('#sideBtn').onclick = () => {
+  if (document.body.classList.contains('learn') && matchMedia('(min-width: 901px)').matches) { const on = !pref.get('learnSide', false); pref.set('learnSide', on); learnMode(true); if (on) revealInToc(S.node || {}); }
+  else $('#side').classList.toggle('open');
+};
 
 /** Strona otwarta ze spisu treści: oceniamy ją tylko, jeśli jest dziś w planie. */
 function browse(n) {
@@ -376,7 +382,7 @@ const iconBtn = (name, title, fn) => { const b = h('button', 'icon'); b.type = '
   b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[name]}</svg>`; b.onclick = fn; return b; };
 
 async function showPage(n) {
-  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null;
+  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null; learnMode(true);
   pref.set('page.' + S.cur.guid, n.id);
   revealInToc(n); renderPlan(); renderRep(); focusInfo();
   const xml = await S.cur.item(n.id);
@@ -896,11 +902,11 @@ $('#sRet').oninput = e => { pref.set('ret', +e.target.value); $('#sRetOut').text
 dlg.addEventListener('close', () => { if (S.phase === 'grade' && S.view) gradeButtons(0); });
 dlg.querySelectorAll('.sz input').forEach(inp => {
   const k = inp.dataset.k, [d, , show] = SIZES[k], out = inp.nextElementSibling;
-  const sync = () => { inp.value = pref.get('size.' + k, d); out.textContent = show(+inp.value); };
-  inp.oninput = () => { pref.set('size.' + k, +inp.value); out.textContent = show(+inp.value); applySizes(); };
+  const sync = () => { inp.value = pref.get(sizeKey(k), d); out.textContent = show(+inp.value); };
+  inp.oninput = () => { pref.set(sizeKey(k), +inp.value); out.textContent = show(+inp.value); applySizes(); };
   inp._sync = sync; sync();
 });
-$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set('size.' + k, SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
+$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set(sizeKey(k), SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
 
 // ---------- tryb pełnoekranowy
 function setFocus(on) {
