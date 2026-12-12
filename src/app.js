@@ -19,9 +19,9 @@ const SUB = { 1: 'Powiedz słowo', 2: 'Uzupełnij zdanie', 3: 'Wybierz słowo', 
 const GRADE = { 1: 'Nie wiem', 2: 'Prawie', 3: 'Wiem' };
 const hasFSA = 'showDirectoryPicker' in window;
 // algorytm osobno dla kursów SuperMemo i dla Profesora Henry'ego
-const algoOf = c => c?.henry ? pref.get('algoHenry', pref.get('algo', 'fsrs')) : pref.get('algoSM', pref.get('algo', 'fsrs'));
+const algoOf = c => c?.henry ? pref.get('algoHenry', pref.get('algo', 'fsrs')) : pref.get('algoSM', pref.get('algo', 'smux'));
 const opts = c => ({ algo: algoOf(c), retention: pref.get('ret', 90) / 100 });
-const algoName = a => a === 'fsrs' ? 'FSRS' : 'SM-2';
+const algoName = a => a === 'fsrs' ? 'FSRS' : a === 'smux' ? 'jak w SuperMemo UX' : 'SM-2';
 const T = () => todayNum();
 
 // ---------- drobiazgi
@@ -481,7 +481,7 @@ function gradeButtons(suggest) {
   }
   const cp = cpOf(S.cur), rec = cp.pages.get(S.node.id);
   const grades = kind === 'drill' ? [1, 3] : [1, 2, 3];
-  const o = opts(S.cur), pv = kind === 'drill' ? null : preview(rec, T(), o.algo, o.retention);
+  const o = opts(S.cur), pv = kind === 'drill' ? null : preview(rec, T(), o.algo, o.retention, cp.ofm);
   for (const g of grades) {
     const b = h('button', 'grade g' + g); b.type = 'button'; b.dataset.g = g;
     b.append(h('kbd', '', String(kind === 'drill' ? (g === 1 ? 1 : 2) : g)), h('span', 'gl', GRADE[g]));
