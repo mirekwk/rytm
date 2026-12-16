@@ -81,16 +81,6 @@ export function openSqlite(buf) {
   }
   return {
     tables: schema.filter(s => s.type === 'table').map(s => s.name),
-    /** Definicja tabeli (CREATE TABLE …) albo null. */
-    sql(name) { return schema.find(s => s.type === 'table' && s.name === name)?.sql || null; },
-    /** Surowe wiersze: {cols, rows: [[rowid, ...wartości]]} (do porównywania baz). */
-    raw(name) {
-      const t = schema.find(s => s.type === 'table' && s.name === name);
-      if (!t) return { cols: [], rows: [] };
-      const cols = columns(t.sql), rows = [];
-      walk(t.root, (rowid, v) => rows.push([rowid, ...cols.map((c, i) => c.alias ? rowid : (i < v.length ? v[i] : null))]));
-      return { cols: cols.map(c => c.name), rows };
-    },
     /** Zwraca wszystkie wiersze tabeli jako obiekty {kolumna: wartość}. */
     rows(name) {
       const t = schema.find(s => s.type === 'table' && s.name === name);

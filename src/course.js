@@ -94,14 +94,12 @@ export class Course {
     else for (let i = this.layers.length - 1; i >= 0 && !stream; i--) { const e = this.layers[i].get(name); if (e) stream = entryStream(e); }
     if (!stream) return null;
     const rd = stream.pipeThrough(new TextDecoderStream()).getReader(); let s = '';
-    while (s.length < 400000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
+    while (s.length < 200000) { const { value, done } = await rd.read(); if (done) break; s += value; if (s.includes('<element')) break; }
     rd.cancel().catch(() => {});
     const tag = t => { const m = s.match(new RegExp(`<${t}(?: [^>]*)?>([^<]*)</${t}>`)); return m ? unent(m[1]).trim() : ''; };
     const desc = s.match(/<description lang="pl">([^<]*)</);
     return { guid: tag('guid'), title: tag('title'), type: tag('type'), perDay: +tag('default-items-per-day') || 0,
-      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '', sorting: tag('sorting'),
-      // zestawy słów zdefiniowane w kursie (np. CAE, CPE, IELTS) — w SuperMemo to „filtr” kursu
-      subsets: [...s.matchAll(/<define-subset id="(\d+)" name="([^"]*)"/g)].map(m => ({ id: +m[1], name: unent(m[2]) })) };
+      langInstr: tag('language-of-instruction'), desc: desc ? unent(desc[1]) : '' };
   }
 
   /** Pełny spis treści (parser strumieniowy elementów, szybki także dla 10 MB). */
@@ -115,7 +113,6 @@ export class Course {
       const a = {}; for (const x of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[x[1]] = x[2];
       const n = { id: +a.id, type: a.type, sub: +a.subtype || 0, name: unent(a.name || ''), kw: a.keywords ? unent(a.keywords) : '',
         pos: a.partOfSpeech || '', dis: a.disabled === 'true', parent: stack.at(-1), kids: [] };
-      if (a.subsets) n.subs = a.subsets.split(',').map(Number);
       stack.at(-1).kids.push(n); byId.set(n.id, n);
       if (!m[2]) stack.push(n);
     }
@@ -137,24 +134,3 @@ export class Course {
   }
 }
 const stripBom = s => s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
-
-/** Zarys kursu do analizy: rozdziały ze wszystkimi atrybutami, liczba słów i stron w każdym oraz zestawienie atrybutów stron i słów. */
-export async function courseOutline(c) {
-  const xml = await c.text('course.xml'); if (!xml) return null;
-  const head = xml.slice(0, xml.indexOf('<element')).replace(/<description[^]*?<\/description>/g, '').slice(0, 4000);
-  const groups = [], stack = [{ id: 0, g: true }], attrStats = { page: {}, word: {} };
-  const stat = (kind, a) => { for (const [k, v] of Object.entries(a)) { if (k === 'id' || k === 'name' || k === 'keywords') continue;
-    const s = attrStats[kind][k] ||= {}; if (Object.keys(s).length < 60 || s[v]) s[v] = (s[v] || 0) + 1; } };
-  const re = /<element\s([^>]*?)(\/?)>|<\/element>/g; let m;
-  while ((m = re.exec(xml))) {
-    if (!m[1] && !m[2]) { if (stack.length > 1) stack.pop(); continue; }
-    const a = {}; for (const x of m[1].matchAll(/([\w-]+)="([^"]*)"/g)) a[x[1]] = unent(x[2]);
-    const grp = stack.findLast(x => x.g), kind = a.type === 'exercise' ? 'page' : a.subtype === '1000' ? 'word' : null;
-    let node;
-    if (kind) { grp[kind + 's'] = (grp[kind + 's'] || 0) + 1; stat(kind, a); if (!grp.first) grp.first = +a.id; grp.last = +a.id; node = { id: +a.id }; }
-    else { node = { ...a, id: +a.id, parent: grp.id, g: true }; groups.push(node); }
-    if (!m[2]) stack.push(node);
-  }
-  for (const g of groups) delete g.g;
-  return { guid: c.guid, title: c.meta.title, head, groups: groups.slice(0, 5000), groupCount: groups.length, attrs: attrStats };
-}

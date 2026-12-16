@@ -4,13 +4,12 @@ import { kvGet, kvSet } from './store.js';
 
 const r2 = x => x == null ? null : Math.round(x * 100) / 100;
 // rekord strony: s (0 nowa, 1 w nauce, 3 trwale pamiętana), due, last, i (odstęp), S, D, ef, n, r (powtórki), l (zapomnienia), g (oceny), dis
-// A, rc: A-Factor i kategoria powtórki z SuperMemo UX (tryb „Jak w SuperMemo UX”)
-const FIELDS = ['s', 'due', 'last', 'i', 'S', 'D', 'ef', 'n', 'r', 'l', 'g', 'dis', 'sub', 'A', 'rc'];
+const FIELDS = ['s', 'due', 'last', 'i', 'S', 'D', 'ef', 'n', 'r', 'l', 'g', 'dis', 'sub'];
 
 export class CourseProgress {
   constructor(guid, title) {
     Object.assign(this, { guid, title, perDay: 10, subtypes: null, total: 0, pages: new Map(), notes: new Map(),
-      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0, subset: 0, menu: null });
+      day: 0, newToday: 0, drill: [], list: [], hist: {}, importedAt: 0, rytmReviews: 0, saved: 0 });
   }
   roll(today) { if (this.day !== today) { this.day = today; this.newToday = 0; this.drill = []; } }
   enabledSub(sub) { return !this.subtypes || !sub || this.subtypes.has(sub); }
@@ -26,15 +25,13 @@ export class CourseProgress {
   removeFromList(ids) { const s = new Set(ids); this.list = this.list.filter(x => !s.has(x)); }
   newLeft() { return Math.max(0, this.perDay - this.newToday); }
   done() { let n = 0; for (const r of this.pages.values()) if (r.s && !r.dis && this.enabledSub(r.sub)) n++; return n; }
-  /** Wybrany zestaw słów (np. tylko CAE): strona należy do zestawu, jeśli ona albo jej słowo ma go w atrybucie subsets. */
-  inSubset(n) { if (!this.subset) return true; const s = n.subs || n.parent?.subs; return !!s && s.includes(this.subset); }
   /** Nowe strony na dziś wg kolejności kursu (potrzebny spis treści). */
   newPages(tree, has, limit = this.newLeft()) {
     const out = [];
     if (limit <= 0) return out;
     for (const n of tree.order) {
       const r = this.pages.get(n.id);
-      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !this.inSubset(n) || !has(n.id)) continue;
+      if ((r && (r.s || r.dis)) || !this.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) || !has(n.id)) continue;
       out.push(n.id); if (out.length >= limit) break;
     }
     return out;
@@ -43,7 +40,7 @@ export class CourseProgress {
   rate(id, g, today, opts, sub = 0) {
     const before = { rec: this.pages.get(id), newToday: this.newToday, drill: this.drill.slice(), list: this.list.slice(), hist: { ...(this.hist[today] || {}) }, rytm: this.rytmReviews };
     const prev = this.pages.get(id), isNew = !prev || !prev.s, fromList = this.list.includes(id);
-    const rec = grade(prev, g, today, opts.algo, opts.retention, id, this.ofm); rec.sub ??= sub;
+    const rec = grade(prev, g, today, opts.algo, opts.retention, id); rec.sub ??= sub;
     this.pages.set(id, rec);
     if (fromList) this.list = this.list.filter(x => x !== id); // Moja lista: poza dziennym limitem nowych
     else if (isNew) this.newToday++;
@@ -65,7 +62,6 @@ export class CourseProgress {
   /** Zastępuje stan danymi z SuperMemo (kurs z readSmDb). Notatki dopisane w Rytmie zostają. */
   importSm(sm, today) {
     this.title ||= sm.title; this.perDay = sm.perDay || this.perDay; this.subtypes = sm.subtypes; this.total = sm.total;
-    this.subset = sm.filter?.mode === 1 ? sm.filter.id : 0; this.smFilter = sm.filter || null; this.menu = sm.menu ?? null; this.ofm = sm.ofm || this.ofm || null;
     this.pages = new Map();
     for (const [id, p] of sm.pages) {
       const sub = p.sub || 0;
@@ -73,7 +69,7 @@ export class CourseProgress {
       if (p.s === 3) { this.pages.set(id, { s: 3, last: p.last, r: p.r, l: p.l, g: p.g, sub }); continue; }
       if (p.s !== 1 && p.s !== 2) continue;
       const f = fromSm(p.i, p.l, p.r);
-      this.pages.set(id, { s: 1, due: p.n, last: p.last || p.n - p.i, i: p.i, S: f.S, D: f.D, ef: f.ef, n: f.n, r: p.r, l: p.l, g: p.g, sub, A: p.A, rc: p.rc });
+      this.pages.set(id, { s: 1, due: p.n, last: p.last || p.n - p.i, i: p.i, S: f.S, D: f.D, ef: f.ef, n: f.n, r: p.r, l: p.l, g: p.g, sub });
     }
     const own = [...this.notes].filter(([, n]) => n.own);
     this.notes = new Map([...sm.notes].map(([id, t]) => [id, { t }]));
@@ -95,14 +91,14 @@ export class CourseProgress {
   toJSON() {
     return { v: 1, app: 'Rytm', guid: this.guid, title: this.title, perDay: this.perDay, subtypes: this.subtypes ? [...this.subtypes] : null,
       total: this.total, day: this.day, newToday: this.newToday, drill: this.drill, list: this.list, hist: this.hist, importedAt: this.importedAt,
-      rytmReviews: this.rytmReviews, saved: this.saved, subset: this.subset || 0, smFilter: this.smFilter || null, menu: this.menu ?? null, ofm: this.ofm || null, fields: FIELDS,
-      pages: [...this.pages].map(([id, r]) => [id, ...FIELDS.map(f => f === 'S' || f === 'D' || f === 'ef' || f === 'A' ? r2(r[f]) : r[f] ?? null)]),
+      rytmReviews: this.rytmReviews, saved: this.saved, fields: FIELDS,
+      pages: [...this.pages].map(([id, r]) => [id, ...FIELDS.map(f => f === 'S' || f === 'D' || f === 'ef' ? r2(r[f]) : r[f] ?? null)]),
       notes: [...this.notes].map(([id, n]) => [id, n.t, n.own ? 1 : 0]) };
   }
   static fromJSON(o) {
     const c = new CourseProgress(o.guid, o.title);
     Object.assign(c, { perDay: o.perDay, subtypes: o.subtypes ? new Set(o.subtypes) : null, total: o.total, day: o.day, newToday: o.newToday,
-      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0, subset: o.subset || 0, smFilter: o.smFilter || null, menu: o.menu ?? null, ofm: o.ofm || null });
+      drill: o.drill || [], list: o.list || [], hist: o.hist || {}, importedAt: o.importedAt, rytmReviews: o.rytmReviews || 0, saved: o.saved || 0 });
     const f = o.fields || FIELDS;
     for (const row of o.pages) { const r = {}; f.forEach((k, i) => { const v = row[i + 1]; if (v != null) r[k] = v; }); c.pages.set(row[0], r); }
     for (const [id, t, own] of o.notes || []) c.notes.set(id, own ? { t, own: true } : { t });

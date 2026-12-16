@@ -10,7 +10,7 @@
 </head>
 <body>
 <header class="bar">
-  <button class="icon side-btn" id="sideBtn" type="button" aria-label="Plan i spis treści" title="Plan i spis treści" aria-controls="side" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <button class="icon side-btn" id="sideBtn" type="button" aria-label="Plan i spis treści" aria-controls="side" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="brand" id="brand" type="button" aria-label="Rytm, plan na dziś">Rytm</button>
   <nav class="nav" id="nav" hidden>
     <button type="button" id="navToday">Na dziś</button>
@@ -65,11 +65,6 @@
       </div>
     </div>
     <div class="set">
-      <b>Plik do analizy algorytmu SuperMemo</b>
-      <p>Wybierz dwie kopie bazy: sprzed sesji i po sesji (np. Powtorki_przed.dat i Powtorki_po.dat). Rytm porówna je tutaj, w Chrome, i zapisze mały plik rytm-analiza.json ze zmianami i spisem rozdziałów kursów. Ten plik możesz przesłać do analizy. Bazy zostają na dysku.</p>
-      <div class="row"><button class="btn" type="button" id="sAnalyze">Porównaj dwie bazy i zapisz plik</button></div>
-    </div>
-    <div class="set">
       <b>Profesor Henry</b>
       <p>Wskaż folder programu (np. „Profesor Henry 6.0 Slownictwo” albo starszy „Angielski CD - Idioms_Phrasal Verbs”). Rytm odczyta słówka, zdania i nagrania, a postępy z najnowszego profilu przerobi na swoje. Możesz dodać oba programy.</p>
       <p class="val" id="sHenry"></p>
@@ -77,9 +72,9 @@
     </div>
     <div class="set">
       <b>Algorytm powtórek</b>
-      <div class="algo-row"><span>Kursy SuperMemo</span><div class="seg" role="group" aria-label="Algorytm dla kursów SuperMemo" id="sAlgo"><button type="button" data-v="smux">Jak w SuperMemo UX</button><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
+      <div class="algo-row"><span>Kursy SuperMemo</span><div class="seg" role="group" aria-label="Algorytm dla kursów SuperMemo" id="sAlgo"><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
       <div class="algo-row"><span>Profesor Henry</span><div class="seg" role="group" aria-label="Algorytm dla Profesora Henry'ego" id="sAlgoH"><button type="button" data-v="fsrs">FSRS</button><button type="button" data-v="sm2">SM-2</button></div></div>
-      <p style="margin-top:8px">„Jak w SuperMemo UX” liczy terminy tak jak SuperMemo UX, z jego macierzą zapisaną w Twojej bazie (wymaga konwersji bazy). FSRS dopasowuje odstępy do tego, jak zapamiętujesz. SM-2 to klasyczny, prosty algorytm SuperMemo.</p>
+      <p style="margin-top:8px">FSRS dopasowuje odstępy do tego, jak zapamiętujesz. SM-2 to klasyczny, prosty algorytm SuperMemo.</p>
       <label class="tg" id="sRetRow"><span>Docelowa skuteczność <output id="sRetOut"></output></span><input type="range" id="sRet" min="80" max="97" step="1" class="range"></label>
     </div>
     <div class="set">
@@ -96,7 +91,7 @@
       <b>Wielkość</b>
       <label class="sz"><span>Tekst pytania i odpowiedzi</span><input type="range" class="range" data-k="qs" min="80" max="170" step="5"><output></output></label>
       <label class="sz"><span>Cały interfejs</span><input type="range" class="range" data-k="ui" min="80" max="140" step="5"><output></output></label>
-      <label class="sz"><span>Szerokość kartki</span><input type="range" class="range" data-k="sheetw" min="700" max="1800" step="20"><output></output></label>
+      <label class="sz"><span>Szerokość kartki</span><input type="range" class="range" data-k="sheetw" min="560" max="1300" step="20"><output></output></label>
       <label class="sz"><span>Szerokość panelu bocznego</span><input type="range" class="range" data-k="side" min="240" max="460" step="10"><output></output></label>
       <label class="sz"><span>Wysokość planu nauki</span><input type="range" class="range" data-k="planh" min="20" max="70" step="2"><output></output></label>
       <div class="row" style="justify-content:flex-start"><button class="btn small" type="button" id="sizeReset">Przywróć domyślne</button></div>

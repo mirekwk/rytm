@@ -190,9 +190,6 @@ main { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .lgroup .link { font: 12px var(--sans); }
 .crumbs .kind.list::before { background: var(--typo); }
 
-.plan-t .name select.subset { display: block; margin-top: 4px; height: 28px; max-width: 100%; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--muted); font: 13px var(--sans); padding: 0 6px; cursor: pointer; }
-.plan-t .name select.subset:hover { color: var(--ink); border-color: var(--faint); }
-
 /* terminarz */
 .calhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .calhead h1 { margin: 0; }
@@ -317,34 +314,6 @@ main { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .grade .gl { color: var(--c); }
 .grade:hover, .grade.sug { border-color: var(--c); background: var(--cs); box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 45%, transparent); }
 .play.on { color: var(--ink); background: var(--hl-soft); }
-
-/* ekran nauki: duża kartka jak strona w SuperMemo, panel boczny schowany (przycisk ☰ go wysuwa) */
-body.learn .side-btn:not([hidden]) { display: inline-grid; }
-body.learn.side-on .side-btn { color: var(--ink); background: var(--sheet); }
-body.learn:not(.side-on) .app:not(.full) { grid-template-columns: 1fr; }
-body.learn:not(.side-on) .side { display: none; }
-body.learn .sheet { width: min(var(--sheetw, 1180px), 100% - 48px); margin-top: 18px; flex: 1 0 auto; min-height: min(62vh, 640px);
-  padding: 30px clamp(24px, 4.5vw, 64px) 40px; border-radius: 22px; }
-body.learn .crumbs { font-size: 15px; margin-bottom: 22px; }
-body.learn .crumbs .kind::before { width: 10px; height: 10px; }
-body.learn .instr { font-size: calc(19px * var(--qs, 1)); margin-bottom: 28px; padding-bottom: 20px; }
-body.learn .instr .pl { font-size: calc(16px * var(--qs, 1)); }
-body.learn .q, body.learn .a { font-size: calc(27px * var(--qs, 1)); line-height: 1.55; }
-body.learn .q .pl, body.learn .a .pl { font-size: calc(19px * var(--qs, 1)); margin: 4px 0 10px; }
-body.learn .q small, body.learn .a small { font-size: calc(14px * var(--qs, 1)); }
-body.learn .a { margin-top: 30px; padding-top: 24px; }
-body.learn .slot input { border-width: 2px; border-radius: 11px; }
-body.learn .chip, body.learn .choice, body.learn .tile { font-size: calc(21px * var(--qs, 1)); border-radius: 14px; }
-body.learn .chip { padding: 11px 18px; } body.learn .choice { padding: 14px 18px; }
-body.learn .tile { width: 58px; height: 62px; font-size: 28px; }
-body.learn .verdict { font-size: 20px; margin-top: 26px; } body.learn .verdict small { font-size: 16px; }
-body.learn .notebox { width: min(var(--sheetw, 1180px), 100% - 48px); }
-body.learn .note { font-size: 17px; }
-body.learn .act { width: min(var(--sheetw, 1180px), 100% - 48px); margin-inline: auto; padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); }
-body.learn .btn.check { min-width: 260px; min-height: 60px; font-size: 19px; border-radius: 14px; }
-body.learn .grade { min-width: 172px; padding: 12px 18px 13px; border-radius: 16px; }
-body.learn .grade .gl { font-size: 20px; } body.learn .grade .gi { font-size: 14px; }
-body.learn .icon { width: 44px; height: 44px; } body.learn .tools .icon svg { width: 23px; height: 23px; }
 
 /* ustawienia */
 dialog { border: 0; border-radius: 20px; padding: 0; width: min(560px, 100% - 24px); background: var(--sheet); color: var(--ink);

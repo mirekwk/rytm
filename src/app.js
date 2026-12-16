@@ -1,8 +1,8 @@
 // Rytm — nauka z kursów SuperMemo: plan dnia, powtórki, utrwalenia, terminarz, notatki.
-import { handleDir, fileListDir, findCourses, Course, courseOutline } from './course.js';
+import { handleDir, fileListDir, findCourses, Course } from './course.js';
 import { findHenry, HenryCourse, readHenryProgress } from './henry.js';
 import { renderItem } from './render.js';
-import { readSmDb, diffDbs, todayNum, dayDate } from './smdb.js';
+import { readSmDb, todayNum, dayDate } from './smdb.js';
 import { kvGet, kvSet, pref, permitted } from './store.js';
 import { Progress, FILE } from './progress.js';
 import { preview } from './sched.js';
@@ -19,19 +19,18 @@ const SUB = { 1: 'Powiedz słowo', 2: 'Uzupełnij zdanie', 3: 'Wybierz słowo', 
 const GRADE = { 1: 'Nie wiem', 2: 'Prawie', 3: 'Wiem' };
 const hasFSA = 'showDirectoryPicker' in window;
 // algorytm osobno dla kursów SuperMemo i dla Profesora Henry'ego
-const algoOf = c => c?.henry ? pref.get('algoHenry', pref.get('algo', 'fsrs')) : pref.get('algoSM', pref.get('algo', 'smux'));
+const algoOf = c => c?.henry ? pref.get('algoHenry', pref.get('algo', 'fsrs')) : pref.get('algoSM', pref.get('algo', 'fsrs'));
 const opts = c => ({ algo: algoOf(c), retention: pref.get('ret', 90) / 100 });
-const algoName = a => a === 'fsrs' ? 'FSRS' : a === 'smux' ? 'jak w SuperMemo UX' : 'SM-2';
+const algoName = a => a === 'fsrs' ? 'FSRS' : 'SM-2';
 const T = () => todayNum();
 
 // ---------- drobiazgi
 function applyTheme() { const t = pref.get('theme', 'auto'); if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
 applyTheme();
 // wielkości elementów (zmienne CSS, zapamiętane)
-const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [1180, v => v + 'px', v => v + ' px'],
+const SIZES = { qs: [100, v => v / 100, v => v + '%'], ui: [100, v => v / 100, v => v + '%'], sheetw: [780, v => v + 'px', v => v + ' px'],
   side: [320, v => v + 'px', v => v + ' px'], planh: [42, v => v + '%', v => v + '%'] };
-const sizeKey = k => 'size.' + (k === 'sheetw' ? 'sheetL' : k); // szerokość kartki: nowy klucz, bo domyślnie jest teraz szeroka
-function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get(sizeKey(k), d))); }
+function applySizes() { for (const [k, [d, css]] of Object.entries(SIZES)) document.documentElement.style.setProperty('--' + k, css(pref.get('size.' + k, d))); }
 applySizes();
 let toastEl;
 function toast(msg, action, ms = 4000) {
@@ -49,9 +48,7 @@ $('#brand').prepend(dots());
 const btn = (label, fn, cls = '') => { const b = h('button', 'btn ' + cls, label); b.type = 'button'; b.onclick = fn; return b; };
 const row = (...b) => { const r = h('div', 'row'); r.append(...b.filter(Boolean)); return r; };
 function chrome(on) { $('#side').hidden = !on; $('#nav').hidden = !on; $('#sideBtn').hidden = !on; $('#gs').hidden = !on; $('#app').classList.toggle('full', !on); }
-function setView(...nodes) { closeAudio(); learnMode(false); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
-/** Ekran nauki: duża kartka na całą szerokość, panel boczny schowany (chyba że użytkownik go wysunie). */
-function learnMode(on) { document.body.classList.toggle('learn', on); document.body.classList.toggle('side-on', on && pref.get('learnSide', false)); }
+function setView(...nodes) { closeAudio(); S.view = null; S.node = null; main.replaceChildren(...nodes); main.scrollTop = 0; }
 
 // ---------- start
 async function boot() {
@@ -133,7 +130,7 @@ async function openRoot(dir) {
     }
   } catch (e) { p.textContent = 'Nie udało się przejrzeć folderu: ' + e.message; return; }
   await loadHenry();
-  sortCourses();
+  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
   if (!S.courses.length) {
     const w2 = welcomeShell('Nie widzę tu kursów');
     w2.append(h('p', '', `W folderze „${dir.name}” nie ma kursów SuperMemo. Wybierz folder, w którym są podfoldery z plikami course.smpak.`), row(btn('Wybierz inny folder', pickRoot, 'main')));
@@ -142,11 +139,6 @@ async function openRoot(dir) {
   chrome(true); today();
 }
 const cpOf = c => S.prog.get(c.guid, c.meta.title);
-/** Kolejność kursów jak w menu SuperMemo (MenuOrder z bazy), potem pozostałe alfabetycznie. */
-function sortCourses() {
-  const m = c => cpOf(c).menu ?? 1e6;
-  S.courses.sort((a, b) => m(a) - m(b) || a.meta.title.localeCompare(b.meta.title, 'pl'));
-}
 async function treeOf(c) { if (!c.tr) c.tr = await c.tree(); return c.tr; }
 const itemName = id => `item${String(id).padStart(5, '0')}.xml`;
 const hasItem = c => id => c.has(itemName(id));
@@ -189,18 +181,6 @@ function renderPlan() {
   }
 }
 
-/** Wybór zakresu nowych słów (jak filtr w SuperMemo): wszystkie albo tylko jeden zestaw, np. CAE. */
-function subsetPick(c, cp) {
-  const s = h('select', 'subset'); s.setAttribute('aria-label', 'Nowe słowa w kursie ' + c.meta.title);
-  s.append(new Option('Wszystkie słowa', '0'));
-  for (const x of c.meta.subsets) s.append(new Option('Tylko ' + x.name, String(x.id)));
-  s.value = String(cp.subset || 0);
-  s.title = 'Z jakiego zakresu brać nowe słowa. Powtórki obejmują wszystko, czego już się uczysz.';
-  s.onchange = async () => { cp.subset = +s.value; S.prog.save(cp); await treeOf(c); today();
-    toast(cp.subset ? `${c.meta.title}: nowe słowa tylko z zestawu ${c.meta.subsets.find(x => x.id === cp.subset).name}, w kolejności kursu.` : `${c.meta.title}: nowe słowa z całego kursu.`); };
-  return s;
-}
-
 // ---------- Na dzisiaj masz zaplanowane
 function today() {
   chrome(true); S.task = null;
@@ -224,7 +204,6 @@ function today() {
     const k = counts(c), cp = cpOf(c), tr = h('tr');
     sum.due += k.due; sum.nw += k.nw; sum.drill += k.drill; sum.list += k.list;
     const name = h('td', 'name'); const nb = h('button', 'link0', c.meta.title); nb.type = 'button'; nb.onclick = () => learn(c); name.append(nb);
-    if (c.meta.subsets?.length) name.append(subsetPick(c, cp));
     const cell = (v, cls = '') => h('td', 'num ' + cls + (v ? '' : ' zero'), fmt(v));
     const pc = h('td', 'num pct'); const bar = h('span', 'pbar'); const fill = h('i'); fill.style.width = k.pct + '%'; bar.append(fill); pc.append(h('span', '', pctTxt(k.pct)), bar);
     const lim = h('td', 'num lim'); const st = h('span', 'step');
@@ -349,10 +328,7 @@ function revealInToc(n) {
   if (b) { b.setAttribute('aria-current', 'page'); const st = stOf(n.id); const d = b.querySelector('.st'); if (d) d.className = 'st ' + (st || ''); b.scrollIntoView({ block: 'nearest' }); }
 }
 function closeSide() { $('#side').classList.remove('open'); }
-$('#sideBtn').onclick = () => {
-  if (document.body.classList.contains('learn') && matchMedia('(min-width: 901px)').matches) { const on = !pref.get('learnSide', false); pref.set('learnSide', on); learnMode(true); if (on) revealInToc(S.node || {}); }
-  else $('#side').classList.toggle('open');
-};
+$('#sideBtn').onclick = () => $('#side').classList.toggle('open');
 
 /** Strona otwarta ze spisu treści: oceniamy ją tylko, jeśli jest dziś w planie. */
 function browse(n) {
@@ -361,7 +337,7 @@ function browse(n) {
   if (cp.list.includes(n.id)) kind = 'list';
   else if (cp.drill.includes(n.id)) kind = 'drill';
   else if (r?.s === 1 && r.due <= t && !r.dis) kind = 'due';
-  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0) && cp.inSubset(n)) kind = 'new';
+  else if ((!r || (!r.s && !r.dis)) && cp.newLeft() > 0 && cp.enabledSub(n.parent?.sub === 1000 ? n.sub : 0)) kind = 'new';
   S.task = { kind, guid: S.cur.guid }; showPage(n);
 }
 
@@ -400,7 +376,7 @@ const iconBtn = (name, title, fn) => { const b = h('button', 'icon'); b.type = '
   b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[name]}</svg>`; b.onclick = fn; return b; };
 
 async function showPage(n) {
-  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null; learnMode(true);
+  closeAudio(); S.node = n; S.phase = 'ask'; S.view = null;
   pref.set('page.' + S.cur.guid, n.id);
   revealInToc(n); renderPlan(); renderRep(); focusInfo();
   const xml = await S.cur.item(n.id);
@@ -481,7 +457,7 @@ function gradeButtons(suggest) {
   }
   const cp = cpOf(S.cur), rec = cp.pages.get(S.node.id);
   const grades = kind === 'drill' ? [1, 3] : [1, 2, 3];
-  const o = opts(S.cur), pv = kind === 'drill' ? null : preview(rec, T(), o.algo, o.retention, cp.ofm);
+  const o = opts(S.cur), pv = kind === 'drill' ? null : preview(rec, T(), o.algo, o.retention);
   for (const g of grades) {
     const b = h('button', 'grade g' + g); b.type = 'button'; b.dataset.g = g;
     b.append(h('kbd', '', String(kind === 'drill' ? (g === 1 ? 1 : 2) : g)), h('span', 'gl', GRADE[g]));
@@ -789,7 +765,7 @@ async function pickHenry() {
   S.henry.push(entry);
   if (handle) { const list = (S.henryHandles || []).filter(x => x.name !== handle.name); list.push(handle); S.henryHandles = list; await kvSet('henryDirs', list); }
   addHenryCourses(entry);
-  sortCourses();
+  S.courses.sort((a, b) => a.meta.title.localeCompare(b.meta.title, 'pl'));
   await convertHenry(entry);
 }
 /** Przerabia postępy Henry'ego (najnowszy profil) na postępy Rytmu. */
@@ -849,30 +825,6 @@ async function importDb(pickFirst) {
   toast(S.dataHandle ? `Baza SuperMemo przekonwertowana (stan z ${when}). Postępy zapisane w folderze „${S.dataHandle.name}”.`
     : `Baza SuperMemo przekonwertowana (stan z ${when}). Wskaż folder na postępy, aby zapisać je w plikach.`, null, 6000);
 }
-// ---------- plik do analizy: porównanie dwóch kopii bazy SuperMemo (wszystko liczone lokalnie)
-async function analyzeDbs() {
-  const files = await new Promise(ok => { const i = h('input'); i.type = 'file'; i.accept = '.dat'; i.multiple = true; i.onchange = () => ok([...i.files]); i.oncancel = () => ok([]); i.click(); });
-  if (!files.length) return;
-  if (files.length !== 2) return toast('Zaznacz naraz dwa pliki: bazę sprzed sesji i bazę po sesji (z Ctrl).', null, 6000);
-  // „przed” rozpoznajemy po nazwie, a jeśli się nie da, po dacie zmiany pliku
-  const isBefore = f => /przed|before|stara|old/i.test(f.name), isAfter = f => /po\b|po[_ .-]|after|nowa|new/i.test(f.name);
-  let [a, b] = files;
-  if (isBefore(b) || isAfter(a) || (!isBefore(a) && !isAfter(b) && a.lastModified > b.lastModified)) [a, b] = [b, a];
-  toast('Porównuję bazy…', null, 60000);
-  try {
-    const out = diffDbs(await a.arrayBuffer(), await b.arrayBuffer());
-    out.files = { before: { name: a.name, size: a.size, modified: new Date(a.lastModified).toISOString() }, after: { name: b.name, size: b.size, modified: new Date(b.lastModified).toISOString() } };
-    out.prefs = { algoSM: algoOf(null), algoHenry: algoOf({ henry: true }) };
-    out.courses = [];
-    for (const c of S.courses) if (!c.henry) { try { const o = await courseOutline(c); if (o) out.courses.push(o); } catch (e) { console.warn(c.meta.title, e); } }
-    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
-    const u = URL.createObjectURL(blob), link = h('a'); link.href = u; link.download = 'rytm-analiza.json'; document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 5000);
-    const it = out.tables.Items || {};
-    toast(`Zapisano rytm-analiza.json (${fmt(Math.round(blob.size / 1024))} KB, w folderze Pobrane). Zmienione strony: ${fmt(it.changed?.length || 0)}. „Przed”: ${a.name}, „po”: ${b.name}.`, null, 12000);
-  } catch (e) { console.error(e); toast(/SQLite/.test(e.message) ? 'Jeden z plików nie jest bazą SuperMemo.' : 'Nie udało się porównać baz: ' + e.message, null, 8000); }
-}
-$('#sAnalyze').onclick = () => { dlg.close(); analyzeDbs(); };
 function refreshAll() { if (S.root) { if (S.view && S.node) { renderPlan(); renderRep(); } else today(); } }
 
 // ---------- klawiatura
@@ -944,11 +896,11 @@ $('#sRet').oninput = e => { pref.set('ret', +e.target.value); $('#sRetOut').text
 dlg.addEventListener('close', () => { if (S.phase === 'grade' && S.view) gradeButtons(0); });
 dlg.querySelectorAll('.sz input').forEach(inp => {
   const k = inp.dataset.k, [d, , show] = SIZES[k], out = inp.nextElementSibling;
-  const sync = () => { inp.value = pref.get(sizeKey(k), d); out.textContent = show(+inp.value); };
-  inp.oninput = () => { pref.set(sizeKey(k), +inp.value); out.textContent = show(+inp.value); applySizes(); };
+  const sync = () => { inp.value = pref.get('size.' + k, d); out.textContent = show(+inp.value); };
+  inp.oninput = () => { pref.set('size.' + k, +inp.value); out.textContent = show(+inp.value); applySizes(); };
   inp._sync = sync; sync();
 });
-$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set(sizeKey(k), SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
+$('#sizeReset').onclick = () => { for (const k in SIZES) pref.set('size.' + k, SIZES[k][0]); applySizes(); dlg.querySelectorAll('.sz input').forEach(i => i._sync()); };
 
 // ---------- tryb pełnoekranowy
 function setFocus(on) {
